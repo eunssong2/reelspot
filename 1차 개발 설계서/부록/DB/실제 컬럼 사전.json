@@ -1610,6 +1610,13 @@
     "column_default": "now()"
   },
   {
+    "table_name": "schedules",
+    "column_name": "cover_asset_id",
+    "data_type": "uuid",
+    "is_nullable": "YES",
+    "column_default": null
+  },
+  {
     "table_name": "sessions",
     "column_name": "id",
     "data_type": "uuid",
@@ -1895,6 +1902,13 @@
     "data_type": "timestamp with time zone",
     "is_nullable": "NO",
     "column_default": "now()"
+  },
+  {
+    "table_name": "upload_tasks",
+    "column_name": "cover_schedule_id",
+    "data_type": "uuid",
+    "is_nullable": "YES",
+    "column_default": null
   },
   {
     "table_name": "users",

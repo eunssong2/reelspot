@@ -347,6 +347,7 @@ CREATE TABLE schedules (
   expires_at timestamptz,
   version bigint NOT NULL DEFAULT 1 CHECK (version > 0),
   created_at timestamptz NOT NULL DEFAULT now(),
+  cover_asset_id uuid,
   UNIQUE(id,group_id),
   CHECK(end_date >= start_date AND end_date-start_date <=365),
   CHECK(num_nonnulls(retention_fixed_at,retention_last_date,expires_at) IN (0,3))
@@ -377,6 +378,8 @@ COMMENT ON COLUMN schedules.expires_at IS '다음날 00:00 KST';
 COMMENT ON COLUMN schedules.version IS 'API가 expectedVersion 검증 후 +1';
 
 COMMENT ON COLUMN schedules.created_at IS '서버 생성 시각';
+
+COMMENT ON COLUMN schedules.cover_asset_id IS '현재 일정 배경 자산. 모임 대표 사진과 구분.';
 
 CREATE INDEX schedules_calendar_idx ON schedules(group_id,start_date,end_date);
 
@@ -553,12 +556,14 @@ CREATE TABLE upload_tasks (
   cancel_requested_at timestamptz,
   version bigint NOT NULL DEFAULT 1 CHECK (version > 0),
   created_at timestamptz NOT NULL DEFAULT now(),
+  cover_schedule_id uuid REFERENCES schedules(id),
   UNIQUE(submission_id,selection_index),
   UNIQUE(id,schedule_id,author_user_id,submission_id),
   FOREIGN KEY(submission_id,schedule_id,author_user_id) REFERENCES submissions(id,schedule_id,author_user_id) ON DELETE NO ACTION,
   CONSTRAINT upload_tasks_visit_id_schedule_id_record_date_fkey FOREIGN KEY(visit_id,schedule_id,record_date) REFERENCES visits(id,schedule_id,visit_date) ON DELETE NO ACTION DEFERRABLE INITIALLY IMMEDIATE,
   CONSTRAINT upload_tasks_target_check CHECK((cover_group_id IS NULL AND avatar_user_id IS NULL AND submission_id IS NOT NULL AND schedule_id IS NOT NULL AND record_date IS NOT NULL AND selection_index IS NOT NULL) OR (num_nonnulls(cover_group_id,avatar_user_id)=1 AND submission_id IS NULL AND schedule_id IS NULL AND record_date IS NULL AND selection_index IS NULL AND visit_id IS NULL)),
-  CHECK(upload_offset<=declared_bytes)
+  CHECK(upload_offset<=declared_bytes),
+  CONSTRAINT schedule_cover_upload_target CHECK(cover_schedule_id IS NULL OR cover_group_id IS NOT NULL)
 );
 
 COMMENT ON COLUMN upload_tasks.id IS '내부 불변 식별자';
@@ -616,6 +621,8 @@ COMMENT ON COLUMN upload_tasks.cancel_requested_at IS '취소 선행 여부';
 COMMENT ON COLUMN upload_tasks.version IS 'API가 expectedVersion 검증 후 +1';
 
 COMMENT ON COLUMN upload_tasks.created_at IS '서버 생성 시각';
+
+COMMENT ON COLUMN upload_tasks.cover_schedule_id IS '일정 배경의 귀속 일정. cover_group_id는 그룹의 저장 공간 할당에 사용.';
 
 CREATE INDEX upload_tasks_author_idx ON upload_tasks(author_user_id,state);
 
@@ -1123,6 +1130,8 @@ CREATE INDEX vlog_jobs_user ON vlog_jobs(user_id,created_at);
 INSERT INTO kakao_place_search_quota DEFAULT VALUES;
 
 ALTER TABLE groups ADD CONSTRAINT groups_cover_asset_fk FOREIGN KEY(cover_asset_id) REFERENCES assets(id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED;
+
+ALTER TABLE schedules ADD CONSTRAINT schedules_cover_asset_fk FOREIGN KEY(cover_asset_id) REFERENCES assets(id) DEFERRABLE INITIALLY DEFERRED;
 
 ALTER TABLE users ADD CONSTRAINT users_avatar_asset_fk FOREIGN KEY(avatar_asset_id) REFERENCES assets(id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED;
 -- All functions are INVOKER. No mobile client has direct DB privileges.

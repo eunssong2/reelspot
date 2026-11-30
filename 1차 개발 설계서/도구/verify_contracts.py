@@ -99,6 +99,9 @@ def main():
     operation_example('하루 변경 내용 없는 요청 거부',dp,'patch','request',{'expectedVersion':3},False)
     operation_example('하루 제목 null 요청 거부',dp,'patch','request',{'expectedVersion':3,'title':None},False)
     operation_example('하루 제목 빈값 거부',dp,'patch','request',{'expectedVersion':3,'title':''},False)
+    add_days='/schedules/{scheduleId}/days'
+    operation_example('기존 일정에 불연속 날짜 추가',add_days,'post','request',{'expectedVersion':3,'dates':['2027-02-02','2027-02-04']})
+    operation_example('같은 날짜 중복 요청 거부',add_days,'post','request',{'expectedVersion':3,'dates':['2027-02-02','2027-02-02']},False)
     gp='/groups/{groupId}/days'
     operation_example('모임 전체 날짜 마지막 빈 페이지',gp,'get','response',{'items':[],'nextCursor':None})
     operation_example('모임 전체 날짜 다음 페이지',gp,'get','response',{'items':[group_day],'nextCursor':'opaque-next'})

@@ -46,10 +46,10 @@ def check_review(root, check):
     arch=(root/'부록/열람용HTML/01 시스템 설계.html').read_text()
     contract=(root/'부록/열람용HTML/09 구현 계약 보완.html').read_text()
     check('QA 재검토: 현행 기준과 질문 범위',
-          set(questions)=={f'Q{i}' for i in range(1,42)} and 'Q29' in guide and
-          'D01~D43·Q1~Q41' in arch and '기준/기능명세서.md(v3.5, 2026-11-27' in contract and
+          set(questions)=={f'Q{i}' for i in range(1,45)} and all(q in guide for q in ['Q29','Q44']) and
+          'D01~D43·Q1~Q44' in arch and '기준/기능명세서.md(v3.5, 2026-11-30' in contract and
           '기준/기능명세서.md(v3.3, 2026-11-05' not in contract,
-          '현행 v3.5·D01~D43·Q1~Q41; 날짜가 붙은 이전 개정 이력은 보존')
+          '현행 v3.5·D01~D43·Q1~Q44 및 이전 개정 이력 확인')
     observed=json.loads((root/'부록/브이로그서버계약_59aca32.json').read_text())
     validate(observed)
     operations={v['operationId'] for p in observed['paths'].values() for v in p.values()}

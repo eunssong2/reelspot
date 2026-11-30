@@ -84,7 +84,7 @@ def main():
     android=json.loads((edit_root/'Android15/실행결과.json').read_text())
     check('Android15 관찰 근거 무결성과 범위',android['commit']==edit['commit'] and android['keyboard']['reproduced'] and android['talkback']['status']=='미확인' and all(hashlib.sha256((edit_root/'Android15'/e['path']).read_bytes()).hexdigest()==e['sha256'] for e in android['evidence']),'Expo Go 입력 가림 관찰 / TalkBack 미확인 / 실기기 검수 별도')
     check('이전 UI45 캡처 대체 표시',next(x for x in prototype['screens'] if x['id']=='VLOG-EDIT').get('superseded_by')=='UI45','원본 캡처 보존 + 이전 화면 표시')
-    check('브이로그 11단계와 확인항목 추적',len([x for x in SCREENS if 'UI39'<=x['id']<='UI49'])==11 and len(QA['F30'])==22,'F30 / UI39~49 / TC-F30-01~22')
+    check('브이로그 11단계와 확인항목 추적',len([x for x in SCREENS if 'UI39'<=x['id']<='UI49'])==11 and len(QA['F30'])==23,'F30 / UI39~49 / TC-F30-01~23')
     check('최신 요구 커밋과 장소 수정 화면',applied['requirements_commit']==PROTOTYPE_COMMIT and {'UI50','UI51'}<={x['id'] for x in SCREENS},PROTOTYPE_COMMIT)
     svg_ok=True
     for p in svg_paths:
@@ -126,6 +126,15 @@ def main():
     for p in workbooks:
         w=openpyxl.load_workbook(p,data_only=False);check('Excel 열기 '+p.stem,len(w.sheetnames)>2,w.sheetnames)
     w=openpyxl.load_workbook(ROOT/'06 검수 및 추적.xlsx')
+    audit_source = [
+        tuple(value.strip().replace('`', '') for value in line.strip('|').split('|'))
+        for line in (ROOT / '15 프로토타입 전수 대조.md').read_text().splitlines()
+        if line.startswith('| 대조-')
+    ]
+    audit_sheet = list(w['프로토타입 상세대조'].values)[1:]
+    check('프로토타입 전수 대조와 검수표 내용 일치',
+          bool(audit_source) and audit_source == audit_sheet and
+          len({row[0] for row in audit_sheet}) == len(audit_sheet), len(audit_sheet))
     functional={r[0].value:r for r in list(w['기능검수'].rows)[1:]}
     check('staging 미실행과 정책 결정 대기 구분',
           set(r[8].value for r in functional.values())=={'미실행','결정 대기'} and
@@ -137,7 +146,8 @@ def main():
               evidence_id in (functional[tc][10].value or '') and functional[tc][10].hyperlink and functional[tc][10].hyperlink.location
               for evidence_id,row in evidence.items() for tc in (row[5].value or '').split(', ') if tc)
           and 'A15-01' in functional['TC-F06-03'][10].value
-          and 'A15-07' in functional['TC-F30-22'][10].value,
+          and 'A15-07' in functional['TC-F30-22'][10].value
+          and all(ref in functional[tc][10].value for tc,ref in [('TC-F06-06','A15-18'),('TC-F07-05','A15-19'),('TC-F30-23','A15-20')]),
           {'Android 근거':len(evidence),'기능검수':len(functional)})
     login_followups=[row for row in w['보완개발순서'].values if row[1] and 'D36' in row[1]]
     check('D36 앱 수정과 Google 공급자별 검수 추적',

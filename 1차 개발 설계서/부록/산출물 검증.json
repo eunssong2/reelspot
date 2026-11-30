@@ -5,7 +5,7 @@
     {
       "check": "OpenAPI3.1 스키마와 operation 고유성",
       "passed": true,
-      "detail": 93
+      "detail": 97
     },
     {
       "check": "초대 관리 3개 API는 모든 현재 참여자",
@@ -43,7 +43,7 @@
     {
       "check": "패키지 내부 기능명세 SHA256",
       "passed": true,
-      "detail": "cb1a8540051eae1384d63dfbd598b77f412be07dcc37a859f541b05d1c1a23f2"
+      "detail": "5c11b83863a939fc923622778be42c52fa7f76a21227d0750fe6a8bbd6fcb45c"
     },
     {
       "check": "업무 결과 키 operationId 통일",
@@ -67,7 +67,7 @@
     {
       "check": "현재 OpenAPI 예제 검증 결과",
       "passed": true,
-      "detail": 81
+      "detail": 83
     },
     {
       "check": "현재 DDL의 실제 DB 검증 결과",
@@ -82,7 +82,7 @@
       "passed": true,
       "detail": {
         "tables": 30,
-        "columns": 304
+        "columns": 306
       }
     },
     {
@@ -95,7 +95,7 @@
           {
             "check": "build_design.py 독립 실행",
             "passed": true,
-            "output": ", \"UI36\", \"P18-2\", \"MY\", \"MY-name\", \"MY-LINK\", \"UI37\", \"ACCOUNT\", \"UI39\", \"VLOG-DATES\", \"VLOG-RESUME\", \"UI40\", \"UI41\", \"UI42\", \"UI43\", \"UI44\", \"UI45\", \"VLOG-EDIT\", \"VLOG-EDIT-ACCORDION\", \"VLOG-EDIT-TRANSITION\", \"VLOG-EDIT-CAPTION\", \"VLOG-EDIT-SPLIT\", \"UI46\", \"VLOG-COMPOSE\", \"UI47\", \"VLOG-PREVIEW\", \"UI48\", \"VLOG-NOT-CONNECTED\", \"UI49\", \"UI50\", \"UI51\", \"P03-1\", \"P05-1\", \"P05-2\", \"P06-1\", \"P06-2\", \"P07-1\", \"P07-2\", \"P07-3\", \"P08-1\", \"P08-2\", \"P14-1\", \"P14-2\", \"P15-1\", \"P15-2\", \"P16-1\", \"P16-2\", \"P17-3\", \"P11-1\", \"P11-2\", \"P13-1\", \"P13-2\", \"P13-3\", \"P19-1\", \"P19-2\", \"P19-3\", \"S0\"], \"pdf_intro_pages\": 3, \"pdf_pages\": 146, \"pptx_slides\": 153}\n{\"screens\": 49, \"operations\": 93, \"tables\": 30, \"functional_cases\": 178, \"native_ui_pptx\": \"/tmp/atp-design-standalone-m2o3pqel/package/UI/05 UI 설계.pptx\"}\n",
+            "output": ", \"UI36\", \"P18-2\", \"MY\", \"MY-name\", \"MY-LINK\", \"UI37\", \"ACCOUNT\", \"UI39\", \"VLOG-DATES\", \"VLOG-RESUME\", \"UI40\", \"UI41\", \"UI42\", \"UI43\", \"UI44\", \"UI45\", \"VLOG-EDIT\", \"VLOG-EDIT-ACCORDION\", \"VLOG-EDIT-TRANSITION\", \"VLOG-EDIT-CAPTION\", \"VLOG-EDIT-SPLIT\", \"UI46\", \"VLOG-COMPOSE\", \"UI47\", \"VLOG-PREVIEW\", \"UI48\", \"VLOG-NOT-CONNECTED\", \"UI49\", \"UI50\", \"UI51\", \"P03-1\", \"P05-1\", \"P05-2\", \"P06-1\", \"P06-2\", \"P07-1\", \"P07-2\", \"P07-3\", \"P08-1\", \"P08-2\", \"P14-1\", \"P14-2\", \"P15-1\", \"P15-2\", \"P16-1\", \"P16-2\", \"P17-3\", \"P11-1\", \"P11-2\", \"P13-1\", \"P13-2\", \"P13-3\", \"P19-1\", \"P19-2\", \"P19-3\", \"S0\"], \"pdf_intro_pages\": 3, \"pdf_pages\": 146, \"pptx_slides\": 153}\n{\"screens\": 49, \"operations\": 97, \"tables\": 30, \"functional_cases\": 181, \"native_ui_pptx\": \"/tmp/atp-design-standalone-m0swc0ih/package/UI/05 UI 설계.pptx\"}\n",
             "error": ""
           },
           {
@@ -128,9 +128,9 @@
       }
     },
     {
-      "check": "178개 기능 검수 시나리오",
+      "check": "181개 기능 검수 시나리오",
       "passed": true,
-      "detail": 178
+      "detail": 181
     },
     {
       "check": "프로토타입 출처와 캡처 무결성",
@@ -199,12 +199,12 @@
     {
       "check": "브이로그 11단계와 확인항목 추적",
       "passed": true,
-      "detail": "F30 / UI39~49 / TC-F30-01~22"
+      "detail": "F30 / UI39~49 / TC-F30-01~23"
     },
     {
       "check": "최신 요구 커밋과 장소 수정 화면",
       "passed": true,
-      "detail": "702ba0c"
+      "detail": "7abcc4a"
     },
     {
       "check": "49개 SVG의 화면 출처별 구조",
@@ -237,11 +237,11 @@
         ],
         [
           "UI05",
-          30
+          31
         ],
         [
           "UI08",
-          31
+          33
         ],
         [
           "UI10",
@@ -253,7 +253,7 @@
         ],
         [
           "UI12",
-          28
+          30
         ],
         [
           "UI13",
@@ -261,7 +261,7 @@
         ],
         [
           "UI14",
-          30
+          31
         ],
         [
           "UI15",
@@ -293,7 +293,7 @@
         ],
         [
           "UI23",
-          25
+          26
         ],
         [
           "UI25",
@@ -345,15 +345,15 @@
         ],
         [
           "UI45",
-          27
+          28
         ],
         [
           "UI46",
-          22
+          23
         ],
         [
           "UI47",
-          22
+          24
         ],
         [
           "UI48",
@@ -369,7 +369,7 @@
         ],
         [
           "UI51",
-          68
+          70
         ]
       ]
     },
@@ -454,7 +454,7 @@
       "check": "Word 열기 01 시스템 설계",
       "passed": true,
       "detail": {
-        "paragraphs": 56,
+        "paragraphs": 57,
         "tables": 1
       }
     },
@@ -470,16 +470,16 @@
       "check": "Word 열기 03 API 연동 설계",
       "passed": true,
       "detail": {
-        "paragraphs": 104,
-        "tables": 96
+        "paragraphs": 108,
+        "tables": 100
       }
     },
     {
       "check": "Word 열기 13 브이로그 편집 기능 정리",
       "passed": true,
       "detail": {
-        "paragraphs": 86,
-        "tables": 2
+        "paragraphs": 82,
+        "tables": 3
       }
     },
     {
@@ -488,6 +488,14 @@
       "detail": {
         "paragraphs": 103,
         "tables": 2
+      }
+    },
+    {
+      "check": "Word 열기 15 프로토타입 전수 대조",
+      "passed": true,
+      "detail": {
+        "paragraphs": 16,
+        "tables": 4
       }
     },
     {
@@ -528,6 +536,7 @@
       "detail": [
         "추가대조",
         "11월3일요청",
+        "프로토타입 상세대조",
         "요구사항추적",
         "공통정책추적",
         "기능검수",
@@ -589,16 +598,21 @@
       ]
     },
     {
+      "check": "프로토타입 전수 대조와 검수표 내용 일치",
+      "passed": true,
+      "detail": 29
+    },
+    {
       "check": "staging 미실행과 정책 결정 대기 구분",
       "passed": true,
-      "detail": 178
+      "detail": 181
     },
     {
       "check": "제품 Android 근거와 기능검수 상호 참조",
       "passed": true,
       "detail": {
-        "Android 근거": 17,
-        "기능검수": 178
+        "Android 근거": 20,
+        "기능검수": 181
       }
     },
     {
@@ -637,12 +651,12 @@
     {
       "check": "PDF 열기 13 브이로그 편집 기능 정리",
       "passed": true,
-      "detail": 5
+      "detail": 6
     },
     {
       "check": "PDF 열기 03 API 연동 설계",
       "passed": true,
-      "detail": 26
+      "detail": 27
     },
     {
       "check": "PDF 열기 12 장소 수정과 QA 반영",
@@ -653,6 +667,11 @@
       "check": "PDF 열기 01 시스템 설계",
       "passed": true,
       "detail": 6
+    },
+    {
+      "check": "PDF 열기 15 프로토타입 전수 대조",
+      "passed": true,
+      "detail": 9
     },
     {
       "check": "PDF 열기 10 프로토타입 대조 보완",
@@ -876,7 +895,7 @@
     {
       "check": "QA 재검토: 현행 기준과 질문 범위",
       "passed": true,
-      "detail": "현행 v3.5·D01~D43·Q1~Q41; 날짜가 붙은 이전 개정 이력은 보존"
+      "detail": "현행 v3.5·D01~D43·Q1~Q44 및 이전 개정 이력 확인"
     },
     {
       "check": "회의 후속 확인과 지도 비용 정책 추적",

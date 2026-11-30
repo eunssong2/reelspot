@@ -43,7 +43,7 @@ def label(f):
     return m.group(1) if m else f
 
 class Doc:
-    def __init__(self,filename,title,sub='1차 개발 구현 설계 v0.7 · 기준 기능명세서 v3.5(2026-11-27, 사용자 결정·구현 대조) 우선'):
+    def __init__(self,filename,title,sub='1차 개발 구현 설계 v0.7 · 기준 기능명세서 v3.5(2026-11-30, 사용자 결정·구현 대조) 우선'):
         self.name=filename;self.doc=Document();self.parts=[]
         sec=self.doc.sections[0];sec.top_margin=DInches(.65);sec.bottom_margin=DInches(.65);sec.left_margin=DInches(.65);sec.right_margin=DInches(.65)
         normal=self.doc.styles['Normal'];normal.font.name=FONT;normal.font.size=DPt(10)
@@ -53,15 +53,22 @@ class Doc:
             self.doc.styles[style].font.name=FONT;self.doc.styles[style]._element.rPr.rFonts.set(qn('w:eastAsia'),FONT)
         self.doc.add_heading(title,0);self.doc.add_paragraph(sub+'\n기준일 '+DATE)
         self.parts=[f'<h1>{E(title)}</h1><p class="subtitle">{E(sub)} · {DATE}</p>']
-        self.p('현행 기준: 11월 6일 사용자 결정 및 11월 13일 후속 구현을 적용한다. Q23 구현 계약과 QA-06/07 상태는 12번, 최신 프로토타입 편집은 13번, 실측 결과는 Android 15 검수 기록을 따른다.')
+        self.p('11월 6일 사용자 결정과 11월 30일 프로토타입 대조를 적용한다. 장소 수정·QA는 12번, 브이로그 편집은 13번, 전체 화면 및 구현 차이는 15번, 실행 결과는 Android 15 검수 기록에서 확인한다.')
         footer=sec.footer.paragraphs[0];footer.text='At that place · 1차 개발 설계 · '+DATE+'  |  '
         fld=OxmlElement('w:fldSimple');fld.set(qn('w:instr'),'PAGE');footer._p.append(fld)
     def h(self,t,level=1):
         self.doc.add_heading(t,level);self.parts.append(f'<h{level+1}>{E(t)}</h{level+1}>')
     def p(self,t):
         self.doc.add_paragraph(t);self.parts.append('<p>'+E(t).replace('\n','<br>')+'</p>')
-    def table(self,heads,rows):
+    def table(self,heads,rows,widths=None):
         t=self.doc.add_table(rows=1,cols=len(heads));t.style='Light Shading Accent 1'
+        if widths:
+            t.autofit = False
+            section = self.doc.sections[-1]
+            table_width = section.page_width - section.left_margin - section.right_margin
+            column_widths = [int(table_width * width / 100) for width in widths]
+            for column, width in zip(t.columns, column_widths):
+                column.width = width
         for c,v in zip(t.rows[0].cells,heads):c.text=str(v)
         pr=t.rows[0]._tr.get_or_add_trPr();x=OxmlElement('w:tblHeader');pr.append(x)
         for r in rows:
@@ -69,7 +76,13 @@ class Doc:
                 c.text=str(v)
                 for p in c.paragraphs:
                     for run in p.runs:run.font.size=DPt(8)
-        self.parts.append('<table><thead><tr>'+''.join('<th>'+E(str(h))+'</th>' for h in heads)+'</tr></thead><tbody>'+''.join('<tr>'+''.join('<td>'+E(str(v)).replace('\n','<br>')+'</td>' for v in r)+'</tr>' for r in rows)+'</tbody></table>')
+        columns = ''
+        if widths:
+            for row in t.rows:
+                for cell, width in zip(row.cells, column_widths):
+                    cell.width = width
+            columns = '<colgroup>'+''.join(f'<col style="width:{width}%">' for width in widths)+'</colgroup>'
+        self.parts.append('<table>'+columns+'<thead><tr>'+''.join('<th>'+E(str(h))+'</th>' for h in heads)+'</tr></thead><tbody>'+''.join('<tr>'+''.join('<td>'+E(str(v)).replace('\n','<br>')+'</td>' for v in r)+'</tr>' for r in rows)+'</tbody></table>')
     def image(self,path,width=6):
         if Path(path).exists():
             self.doc.add_picture(str(path),width=DInches(width));rel=Path(path).relative_to(ROOT)
@@ -257,6 +270,20 @@ def build_tracking():
     assert {q for refs in QA_PENDING_DECISIONS.values() for q in refs}<={q[0] for q in OPEN_QUESTIONS}
     sheet(wb,'추가대조',['ID','발견','근거','보완','기능·화면','검증 경계'],FINDINGS,[12,55,75,85,30,65])
     sheet(wb,'11월3일요청',['ID','원문 항목','현행 기준','설계 영향','검증·남은 항목','상태'],CHANGE_REQUESTS,[12,55,65,65,100,30])
+    audit_markdown = (ROOT / '15 프로토타입 전수 대조.md').read_text()
+    audit_rows = [
+        [value.strip().replace('`', '') for value in line.strip('|').split('|')]
+        for line in audit_markdown.splitlines() if line.startswith('| 대조-')
+    ]
+    assert audit_rows and all(len(row) == 6 for row in audit_rows)
+    assert len({row[0] for row in audit_rows}) == len(audit_rows)
+    audit_sheet = sheet(wb, '프로토타입 상세대조',
+                        ['ID', '관련 명세·UI', '상태', '소스 대조 근거', '구현 범위', '완료 조건'],
+                        audit_rows, [16, 33, 21, 63, 68, 68])
+    for row_number in range(2, len(audit_rows) + 2):
+        cell = audit_sheet.cell(row_number, 1)
+        cell.hyperlink = '15%20프로토타입%20전수%20대조.md#제품-구현과-검수-추적'
+        cell.style = 'Hyperlink'
     device_reviews = {
         '11월27일 Android15': ROOT / '기준/Android15 검수 현황.json',
         '후속 Android15': ROOT / '기준/후속 Android15 검수 현황.json',
@@ -278,7 +305,8 @@ def build_tracking():
             ops=['로컬 Android Camera API → F14/F15 접수·전송'];tables=['계정별 촬영 임시 파일(로컬)']
         if f=='F30':
             tables.append('기기 초안(AsyncStorage)')
-        feature_rows.append([f,label(f),', '.join(uis),', '.join(ops),', '.join(tables),', '.join(f'TC-{f}-{j+1:02}' for j in range(len(QA[f]))),'설계 연결 · staging 종합 미실행'+(' · 격리 검수 근거 있음' if any(tc.startswith(f'TC-{f}-') for tc in evidence_by_tc) else '')])
+        audit_refs = [row[0] for row in audit_rows if f in re.findall(r'F\d{2}', row[1])]
+        feature_rows.append([f,label(f),', '.join(uis),', '.join(ops),', '.join(tables),', '.join(f'TC-{f}-{j+1:02}' for j in range(len(QA[f]))),'설계 연결 · staging 종합 미실행'+(' · 격리 검수 근거 있음' if any(tc.startswith(f'TC-{f}-') for tc in evidence_by_tc) else '')+('\n프로토타입 상세대조 '+', '.join(audit_refs) if audit_refs else '')])
         for j,(scenario,expected) in enumerate(QA[f],1):
             pending=QA_PENDING_DECISIONS.get(f'TC-{f}-{j:02}',[])
             if pending:
@@ -351,7 +379,7 @@ def build_tracking():
     sheet(wb,'읽기안내',['구분','내용','원천·갱신 규칙'],[
       ['현재 용도','현행 결정·확인 대기·과거 자료 차이를 함께 추적하는 파일. 이력 전용 파일이 아니다.','기능명세 v3.5 / 설계 v0.7 / '+DATE],
       ['프로토타입결정','D01~D35는 당시 변경, D36~D43은 현행 보완이다. 개별 Q의 승인 여부를 함께 확인한다.','design_model.V3_DECISIONS → 기능명세 0.2절'],
-      ['확인대기','Q1~Q20: 확인 전 적용값과 관련 기능. Q30~Q41: 12월 1일 회의 안건의 정책·출시 준비·검수 일정 연결. Q21: 제품 자동 테스트 근거 확인·대상 환경 검수와 담당 인계 대기. Q22: 복귀/공백 요약 의도 확인. Q23: 장소 수정 계약, Q24: 정보 수정 진입, Q25: 사진 선택 방식/권한, Q26: 설정 구조, Q27: 기록 메뉴 위치, Q28: 촬영 확인 후 흐름, Q29: 장소 수정 라벨. Q15~Q18·Q23~Q29는 의존 검수 ID도 연결한다.','design_model.OPEN_QUESTIONS·QA_PENDING_DECISIONS → 기능명세 0.4절'],
+      ['확인대기','Q1~Q20: 확인 전 적용값과 관련 기능. Q30~Q44: 12월 1일 회의 안건의 정책·출시 준비·검수 일정 연결. Q21: 제품 자동 테스트 근거 확인·대상 환경 검수와 담당 인계 대기. Q22: 복귀/공백 요약 의도 확인. Q23: 장소 수정 계약, Q24: 정보 수정 진입, Q25: 사진 선택 방식/권한, Q26: 설정 구조, Q27: 기록 메뉴 위치, Q28: 촬영 확인 후 흐름, Q29: 장소 수정 라벨. Q15~Q18·Q23~Q29는 의존 검수 ID도 연결한다.','design_model.OPEN_QUESTIONS·QA_PENDING_DECISIONS → 기능명세 0.4절'],
       ['과거자료차이','v1~v2.x 등 이전 자료와 당시 반영값의 이력. 현재 정책으로 재사용하지 않는다.','현행 기능명세·프로토타입결정·확인대기가 우선'],
       ['확정 반영','확인 담당자의 결정·근거를 기능명세에 기록한 뒤 임시값과 검수 기대결과를 함께 갱신한다.','06 기능검수의 통과는 Q 확인·승인을 대신하지 않는다. Office 직접 수정만으로 확정하지 않는다.'],
     ],[25,100,90])
@@ -416,7 +444,7 @@ def build_review():
 def build_vlog():
     name='11 브이로그 제작 설계'
     doc=Doc(name,'At that place 브이로그 제작 설계')
-    intro='기능명세 v3.5 · 설계 v0.7. 사용자가 확정한 서버 렌더 및 음성 정책은 F30을 적용한다. 현재 앱·서버의 계약과 최신 프로토타입 편집 실험의 차이는 13번 설계에 정리했다.'
+    intro='기능명세 v3.5 · 설계 v0.7. 사용자가 확정한 서버 렌더 및 음성 정책은 F30을 적용한다. 현재 앱·서버 계약은 이 문서와 부록 OpenAPI를 적용한다. 기록 확대와 편집 차이의 구현·출력 검수는 15번 대조-08~15에서 추적한다.'
     doc.p(intro)
     md=['# '+name,'',intro,'']
     for title, paragraphs in VLOG_SECTIONS:
@@ -428,12 +456,12 @@ def build_vlog():
     doc.table(['UI','화면','연결'],rows)
     md.extend(['## 7 화면·검수 추적','','| UI | 화면 | 연결 |','| --- | --- | --- |'])
     md.extend('| '+' | '.join(row)+' |' for row in rows)
-    md.extend(['','검수: `06 검수 및 추적.xlsx` TC-F30-01~22(21은 QA-06 재검수, 22는 음성·보관). 프로토타입 캡처·실행 관찰은 `UI/브이로그/실행결과.json`, 변경 소스는 `UI/브이로그/출처.json`. 이전 UI45는 `UI/브이로그/편집설정/실행결과.json`, VB01·VB05·Q22 웹 근거는 `UI/브이로그/편집설정/피드백검토/실행결과.json`, Android 관찰은 `UI/브이로그/편집설정/Android15/실행결과.json`을 따른다. 실제 배포 앱·실기기 검수는 미실행.',''])
+    md.extend(['','검수: `06 검수 및 추적.xlsx` TC-F30-01~23(21은 QA-06 재검수, 22는 기본 음성·보관, 23은 프로토타입 대조 후속). 프로토타입 캡처·실행 관찰은 `UI/브이로그/실행결과.json`, 변경 소스는 `UI/브이로그/출처.json`. 이전 UI45는 `UI/브이로그/편집설정/실행결과.json`, VB01·VB05·Q22 웹 근거는 `UI/브이로그/편집설정/피드백검토/실행결과.json`, Android 관찰은 `UI/브이로그/편집설정/Android15/실행결과.json`을 따른다. 실제 배포 앱·실기기 검수는 미실행.',''])
     doc.save(); (ROOT/(name+'.md')).write_text('\n'.join(md))
 
 def build_latest_qa():
     """유지 관리하는 최신 Markdown을 Word/HTML로도 제공한다."""
-    for name in ['12 장소 수정과 QA 반영', '13 브이로그 편집 기능 정리']:
+    for name in ['12 장소 수정과 QA 반영', '13 브이로그 편집 기능 정리', '15 프로토타입 전수 대조']:
         build_markdown_design(name)
 
 def build_markdown_design(name):
@@ -446,7 +474,8 @@ def build_markdown_design(name):
             rows=[]
             while i<len(lines) and lines[i].startswith('| '):
                 rows.append([x.strip() for x in lines[i].strip('|').split('|')]);i+=1
-            d.table(rows[0],rows[2:]);continue
+            widths = [9, 13, 10, 23, 23, 22] if rows[0][:3] == ['ID', '관련 명세·UI', '상태'] else None
+            d.table(rows[0],rows[2:],widths);continue
         if line.startswith('## '):d.h(line[3:])
         elif line and not line.startswith('# '):
             d.p(re.sub(r'\[([^\]]+)\]\([^)]+\)', r'\1', line).replace('`',''))
@@ -454,11 +483,11 @@ def build_markdown_design(name):
     d.save()
 
 def build_index():
-    files=[('13 브이로그 편집 기능 정리','702ba0c 프로토타입 편집 및 소리 설정·채택 대기·검수 근거'),('12 장소 수정과 QA 반영','장소 수정 API·QA7·N12·Android 15 재검수 기준'),('11 브이로그 제작 설계','제품 서버 렌더·출력 보관·기기 저장·편집과 미리보기'),('10 프로토타입 대조 보완','8개 발견 사항·11월3일 요청13개·후속 결정 반영·앱/서버 인계'),('09 구현 계약 보완','v0.7 변경 요약(UI 프로토타입 기준 D01~D43)·기준선·DayLog 선별 재사용·재개 업로드·개발 순서'),('01 시스템 설계','서비스 구조·확정한 도구·인증·파일접근·운영'),('02 데이터베이스 설계',f'{len(TABLES)}개 테이블의 컬럼별 물리 정의·실행 SQL·DB 제약'),('03 API 연동 설계',f'{len(APIS)}개 operation·typed 업무 결과·HEAD/PATCH 전송'),('04 업무 흐름 상태 설계','업로드·위치 제거·검사·보관·원자 수정·생명주기')]
+    files=[('15 프로토타입 전수 대조','7abcc4a 전체 경로의 제품 기능·미구현 추적'),('13 브이로그 편집 기능 정리','프로토타입 편집 세부와 음소거·배경 음악 설정'),('12 장소 수정과 QA 반영','장소 수정 API·QA7·N12·Android 15 재검수 기준'),('11 브이로그 제작 설계','제품 서버 렌더·출력 보관·기기 저장·편집과 미리보기'),('10 프로토타입 대조 보완','8개 발견 사항·11월3일 요청13개·후속 결정 반영·앱/서버 인계'),('09 구현 계약 보완','v0.7 변경 요약(UI 프로토타입 기준 D01~D43)·기준선·DayLog 선별 재사용·재개 업로드·개발 순서'),('01 시스템 설계','서비스 구조·확정한 도구·인증·파일접근·운영'),('02 데이터베이스 설계',f'{len(TABLES)}개 테이블의 컬럼별 물리 정의·실행 SQL·DB 제약'),('03 API 연동 설계',f'{len(APIS)}개 operation·typed 업무 결과·HEAD/PATCH 전송'),('04 업무 흐름 상태 설계','업로드·위치 제거·검사·보관·원자 수정·생명주기')]
     rows=''.join(f'<a class="card" href="{n}.docx"><b>{n}</b><span>{desc}</span></a><a class="pdf" href="{n}.pdf">PDF 열기</a>' for n,desc in files)
     index='''<!doctype html><html lang="ko"><meta charset="utf-8"><title>At that place 1차 개발 설계서</title><style>
     body{font-family:'Noto Sans CJK KR',sans-serif;color:#191F28;background:#f3f5f7;margin:0}header{padding:55px max(30px,calc((100vw - 1120px)/2));background:#202A35;color:white}header small{color:#F1706B}h1{font-size:42px;line-height:1.35}main{max-width:1120px;margin:35px auto;padding:0 24px}h2{margin-top:45px}p{line-height:1.9}.grid{display:grid;grid-template-columns:1fr 110px;gap:12px}.card,.pdf{display:block;background:white;padding:22px;border:1px solid #DCE1E6;border-radius:14px;text-decoration:none;color:#191F28}.card b{display:block;font-size:20px}.card span{display:block;color:#5F6B78;margin-top:8px}.pdf{color:#B8433F;display:flex;align-items:center}.primary{background:#B8433F;color:white;padding:22px;border-radius:14px;display:inline-block;text-decoration:none;font-size:22px}.info{background:#FDEDEB;padding:25px;border-radius:16px}a{color:#B8433F}li{margin:14px 0;line-height:1.7}code{background:#e9edf0;padding:2px 6px}footer{padding:35px;color:#5F6B78}
-    </style><header><small>AT THAT PLACE · '''+DATE.replace('-','.')+''' · 1차 구현 설계안</small><h1>함께한 순간을 모으는 앱<br>1차 개발 설계서</h1><p>기능명세서 v3.5(2026-11-27, 사용자 결정·구현 대조) F01~F29와 브이로그 F30을 시스템·DB·API·화면·검수 항목으로 연결했습니다.<br>Android 12 이상 · Asia/Seoul 고정 · 반복 일정·외부 공유 없음 · 격리 Android 15에서 브이로그 서버 생성·기기 저장 확인 · 출시 검수 대기</p></header><main>
+    </style><header><small>AT THAT PLACE · '''+DATE.replace('-','.')+''' · 1차 구현 설계안</small><h1>함께한 순간을 모으는 앱<br>1차 개발 설계서</h1><p>기능명세서 v3.5(2026-11-30, 사용자 결정·구현 대조) F01~F29와 브이로그 F30을 시스템·DB·API·화면·검수 항목으로 연결했습니다.<br>Android 12 이상 · Asia/Seoul 고정 · 반복 일정·외부 공유 없음 · 격리 Android 15에서 브이로그 서버 생성·기기 저장 확인 · 출시 검수 대기</p></header><main>
     <a class="primary" href="UI/05 UI 화면 갤러리.html">UI 화면과 APK 캡처 함께 보기 →</a>
     <h2>개발 설계서</h2><div class="grid">'''+rows+'''</div><h2>편집 가능한 UI 원본</h2><ul>
     <li><a href="UI/05 UI 설계.pptx">UI 설계 PowerPoint</a> — 글자·버튼·필드·배경을 개별 도형으로 수정합니다. 실제 APK 캡처는 별도 근거 이미지입니다.</li>
@@ -473,7 +502,7 @@ def build_index():
     <li><a href="근거/08 APK 실행 검토.docx">APK 실행 검토 Word</a> · <a href="근거/08 APK 실행 검토.pdf">실행 검토 PDF</a> · <a href="근거/APK/실행검토.json">실행 근거 JSON</a></li>
     <li><a href="부록/아키텍처.svg">아키텍처 SVG</a> · <a href="부록/ERD.svg">ERD SVG</a> · 업무 시퀀스/상태 원본은 <code>부록/다이어그램/</code></li>
     </ul><div class="info"><b>적용 기준과 수정 방법</b><p>루트 기능명세서가 정책 기준입니다. 소개 PDF·선행 XLSX·APK는 참고 자료이며 충돌은 최신 명세로 정리했습니다. 클라우드·검사 공급자·키·문서·문의 연락처·SDK 버전은 실제 환경에서 확정해야 합니다.</p><p>Word·Excel·PowerPoint 파일은 직접 편집할 수 있습니다. SVG는 벡터 편집기로 열어 수정합니다. 전체를 재생성하려면 <code>도구/사용법.txt</code>를 참고하세요. 직접 편집한 Office 파일은 재생성 전에 별도 보관하세요.</p></div><footer>설계 검토와 구현 검수를 구분합니다. PDF는 같은 내용의 HTML 인쇄 레이아웃이며 Office 원본과 줄바꿈이 다를 수 있습니다.</footer></main></html>'''
-    index=index.replace('1차 구현 설계안','1차 구현 설계 v0.7').replace('루트 기능명세서가 정책 기준입니다.','패키지 내부 기준/기능명세서.md(v3.5, 2026-11-27)가 정책 기준입니다. 정책 원본은 ../기능 명세서/기능명세서.md이며 동일한 SHA256 사본을 포함했습니다. v3에서 바뀐 결정(D01~D43)과 확인 필요 항목(Q1~Q41)은 명세 0절과 09 문서 0절을 보세요.').replace('112개 기능 시나리오·10개 비기능 항목.','112개 기능 시나리오·10개 비기능 항목·12개 계약 통합 시나리오와 실행 방식.').replace('클라우드·검사 공급자·키·문서·문의 연락처·SDK 버전은 실제 환경에서 확정해야 합니다.','서버 도구·전송·물리 스키마·재사용 범위는 v0.2에서 구체화했습니다. 운영 공급자·키·문서·문의 연락처·실기기/빌드 검증은 남아 있습니다.')
+    index=index.replace('1차 구현 설계안','1차 구현 설계 v0.7').replace('루트 기능명세서가 정책 기준입니다.','패키지 내부 기준/기능명세서.md(v3.5, 2026-11-30)가 정책 기준입니다. 정책 원본은 ../기능 명세서/기능명세서.md이며 동일한 SHA256 사본을 포함했습니다. v3에서 바뀐 결정(D01~D43)과 확인 필요 항목(Q1~Q41)은 명세 0절과 09 문서 0절을 보세요.').replace('112개 기능 시나리오·10개 비기능 항목.','112개 기능 시나리오·10개 비기능 항목·12개 계약 통합 시나리오와 실행 방식.').replace('클라우드·검사 공급자·키·문서·문의 연락처·SDK 버전은 실제 환경에서 확정해야 합니다.','서버 도구·전송·물리 스키마·재사용 범위는 v0.2에서 구체화했습니다. 운영 공급자·키·문서·문의 연락처·실기기/빌드 검증은 남아 있습니다.')
     extra='''<h2>v0.7 구현 계약과 기준 자료</h2><ul><li><a href="기준/기능명세서.md">기준 기능명세서 사본</a> · <a href="기준/기준선.json">SHA256 기준선</a> · <a href="기준/재사용후보.json">DayLog 재사용 후보와 버전</a></li><li><a href="부록/DB/001_initial.sql">실행 가능한 초기 DB SQL</a> · <a href="부록/DB/검증결과.json">실제 PostgreSQL 검증 결과</a> · <a href="부록/DB/실제 컬럼 사전.json">실행 DB 컬럼 사전</a> · <a href="부록/DB/컬럼 및 제약.xlsx">컬럼·제약 Excel</a></li><li><a href="부록/계약예제/examples.json">정상·오류 JSON 예제</a> · <a href="부록/계약예제/검증결과.json">계약 검증 결과</a> · <a href="부록/계약예제/업로드.http">HEAD/PATCH 요청 예제</a></li></ul>'''
     index=index.replace('<h2>검수와 구현 결정</h2>',extra+'<h2>검수와 구현 결정</h2>')
     if (ROOT/'기준/Android15 검수 현황.json').exists():

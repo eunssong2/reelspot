@@ -2958,6 +2958,14 @@
                           "version": {
                             "type": "integer",
                             "minimum": 1
+                          },
+                          "photoCount": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "videoCount": {
+                            "type": "integer",
+                            "minimum": 0
                           }
                         },
                         "required": [
@@ -3256,6 +3264,175 @@
                 ],
                 "additionalProperties": false,
                 "description": "제목·기간 중 하나 이상. 기간 밖이 되는 방문/기록이 있으면 confirmOutsideRange=true 없이는 409 OUTSIDE_RANGE_CONFIRMATION_REQUIRED. 기간을 바꾸면 일차를 새 기간 전체로 다시 만들고(남는 날짜의 제목·방문·취소 상태 유지), 새로 들어오는 날짜가 다른 활성 일정의 활성 일차면 409 SCHEDULE_DATE_TAKEN. v3 1차 화면은 일정 전체 기간 변경을 제공하지 않으며(하루 단위 dayUpdate 사용) 이 API는 서버 호환·운영용으로 유지한다."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/schedules/{scheduleId}/days": {
+      "post": {
+        "operationId": "scheduleDaysAdd",
+        "summary": "expectedVersion과 중복 없는 날짜 1~30개 → DayChangeResult{schedule,days[]}",
+        "tags": [
+          "F07"
+        ],
+        "description": "권한: owner. 도메인 오류: VALIDATION_ERROR FORBIDDEN SCHEDULE_DATE_TAKEN SCHEDULE_DAY_LIMIT SCHEDULE_CANCELLED VERSION_CONFLICT EXPIRED. 요청/응답의 실제 처리 규칙은 03 API 연동 설계.docx와 04 업무 흐름 상태 설계.docx를 함께 적용한다.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "scheduleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "DayChangeResult{schedule,days[]}",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DayChangeResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "입력/규격 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "인증 만료/재인증 필요",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한/참여/차단/운영 제한",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "대상 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "버전/상태/멱등본문 충돌",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "삭제/만료/종료",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "파일 크기 초과",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "요청률 제한",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "공급자/서비스 일시 장애",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expectedVersion": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "dates": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    "minItems": 1,
+                    "maxItems": 30,
+                    "uniqueItems": true
+                  }
+                },
+                "required": [
+                  "expectedVersion",
+                  "dates"
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -15002,7 +15179,7 @@
           }
         },
         "x-required-role": "member",
-        "description": "권한: member. backend@622ee17 구현 계약. ",
+        "description": "권한: member. backend@622ee17 구현 계약.  11월 30일 보완. timeline.originalSound=keep/mute, timeline.music={id,volume(low/mid/high)}, 이어 재생 영상 클립 speed=0.5/1/1.5/2, 사진 클립 motion=none/zoomIn/zoomOut/panLeft/panRight/panUp/panDown. 생략하면 기존 기본값을 사용한다. 배치 ID는 서버 프리셋에서 다시 해석한다. 자막 3줄과 시간·글씨체·스티커·장소 라벨·제목 스타일은 브이로그 타임라인 공통 모델에서 검증한다.",
         "x-source-commit": "622ee1708d16ed675b15c2f67c5e6fef4a38f962"
       }
     },
@@ -15231,6 +15408,497 @@
         "x-required-role": "self",
         "description": "권한: self. backend@622ee17 구현 계약. ",
         "x-source-commit": "622ee1708d16ed675b15c2f67c5e6fef4a38f962"
+      }
+    },
+    "/schedules/{scheduleId}/cover-uploads": {
+      "post": {
+        "operationId": "scheduleCoverPrepare",
+        "summary": "16:9 배경 사진 파일 규격·SHA256 → 일정 귀속 전송 작업",
+        "tags": [
+          "F10",
+          "F13",
+          "F20"
+        ],
+        "description": "권한: owner. 도메인 오류: FORBIDDEN EXPIRED FILE_INVALID. 요청/응답의 실제 처리 규칙은 03 API 연동 설계.docx와 04 업무 흐름 상태 설계.docx를 함께 적용한다.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "scheduleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "일정 귀속 전송 작업",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadTask"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "입력/규격 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "인증 만료/재인증 필요",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한/참여/차단/운영 제한",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "대상 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "버전/상태/멱등본문 충돌",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "삭제/만료/종료",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "파일 크기 초과",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "요청률 제한",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "공급자/서비스 일시 장애",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "mime": {
+                        "type": "string"
+                      },
+                      "declaredBytes": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 50000000
+                      },
+                      "fingerprint": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "mime",
+                      "declaredBytes",
+                      "fingerprint"
+                    ]
+                  }
+                },
+                "required": [
+                  "file"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/schedules/{scheduleId}/cover": {
+      "patch": {
+        "operationId": "scheduleCoverUpdate",
+        "summary": "expectedVersion·coverAssetId 또는 null → coverAssetId·version",
+        "tags": [
+          "F10"
+        ],
+        "description": "권한: owner. 도메인 오류: FORBIDDEN EXPIRED FILE_INVALID VERSION_CONFLICT. 요청/응답의 실제 처리 규칙은 03 API 연동 설계.docx와 04 업무 흐름 상태 설계.docx를 함께 적용한다.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "scheduleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "coverAssetId·version",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "coverAssetId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  },
+                  "required": [
+                    "coverAssetId",
+                    "version"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "입력/규격 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "인증 만료/재인증 필요",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한/참여/차단/운영 제한",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "대상 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "버전/상태/멱등본문 충돌",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "삭제/만료/종료",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "파일 크기 초과",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "요청률 제한",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "공급자/서비스 일시 장애",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "coverAssetId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "expectedVersion": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                },
+                "required": [
+                  "coverAssetId",
+                  "expectedVersion"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "scheduleCoverStream",
+        "summary": "일정 ID → 검사를 통과한 배경 사진",
+        "tags": [
+          "F10",
+          "F20"
+        ],
+        "description": "권한: member. 도메인 오류: FORBIDDEN EXPIRED NOT_FOUND MODERATION_RESTRICTED. 요청/응답의 실제 처리 규칙은 03 API 연동 설계.docx와 04 업무 흐름 상태 설계.docx를 함께 적용한다.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "scheduleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "현재 참여자에게 제공하는 위치 제거된 일정 배경 사진",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "입력/규격 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "인증 만료/재인증 필요",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한/참여/차단/운영 제한",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "대상 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "버전/상태/멱등본문 충돌",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "삭제/만료/종료",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "파일 크기 초과",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "요청률 제한",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "공급자/서비스 일시 장애",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/groups/{groupId}/cover": {
@@ -15926,6 +16594,10 @@
                 "type": "null"
               }
             ]
+          },
+          "coverScheduleId": {
+            "type": "string",
+            "format": "uuid"
           }
         },
         "required": [
@@ -16714,6 +17386,13 @@
               "$ref": "#/components/schemas/ScheduleDay"
             },
             "description": "달력 응답에서 포함. 일정 상세는 최상위 days[]"
+          },
+          "coverAssetId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
           }
         },
         "required": [

@@ -1254,6 +1254,34 @@
     "expected_valid": false
   },
   {
+    "name": "기존 일정에 불연속 날짜 추가",
+    "path": "/schedules/{scheduleId}/days",
+    "method": "post",
+    "location": "request",
+    "value": {
+      "expectedVersion": 3,
+      "dates": [
+        "2027-02-02",
+        "2027-02-04"
+      ]
+    },
+    "expected_valid": true
+  },
+  {
+    "name": "같은 날짜 중복 요청 거부",
+    "path": "/schedules/{scheduleId}/days",
+    "method": "post",
+    "location": "request",
+    "value": {
+      "expectedVersion": 3,
+      "dates": [
+        "2027-02-02",
+        "2027-02-02"
+      ]
+    },
+    "expected_valid": false
+  },
+  {
     "name": "모임 전체 날짜 마지막 빈 페이지",
     "path": "/groups/{groupId}/days",
     "method": "get",

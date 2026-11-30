@@ -4,7 +4,7 @@ ROOT=Path(__file__).resolve().parents[1]
 DATE='2026-11-27'
 DESIGN_VERSION='0.7'
 POLICY_VERSION='3.5'
-PROTOTYPE_COMMIT='702ba0c'
+PROTOTYPE_COMMIT='7abcc4a'
 # v3(2026-11-03): feature/ui-prototype@870be87을 실행·분석해 화면을 다시 정했다. 프로토타입과 겹치면 프로토타입이 우선,
 # 프로토타입에 없는 기존 기능은 '기존 유지'로 남긴다. 결정 목록은 아래 V3_DECISIONS, 확인 항목은 OPEN_QUESTIONS.
 # rows: 유형, 표시 문자열. 상세 동작은 notes에 번호 순서로 연결한다.
@@ -318,6 +318,7 @@ api('coverPrepare','POST','/groups/{groupId}/cover-uploads','F04 F20 F26','owner
 api('groupDays','GET','/groups/{groupId}/days','F06 F10','member','cursor?, limit:1..60 (월 범위 없음)','items:GroupDay[], nextCursor','FORBIDDEN GROUP_CLOSED INVALID_CURSOR')
 api('calendar','GET','/groups/{groupId}/calendar','F06','member','from:date, to:date (inclusive <=366 days)','schedules[{...,days[{date,dayNo,title,status,visitCount}]}], dateCounts','RANGE_TOO_LARGE FORBIDDEN')
 api('scheduleDetail','GET','/schedules/{scheduleId}','F06 F21','member','none','schedule, days[{date,dayNo,title,status,visitCount}], retention, plan[{date,title,visits[{...,plannedTime}],visitLimit:15}], version','FORBIDDEN EXPIRED')
+api('scheduleDaysAdd','POST','/schedules/{scheduleId}/days','F07','owner','expectedVersion과 중복 없는 날짜 1~30개','DayChangeResult{schedule,days[]}','VALIDATION_ERROR FORBIDDEN SCHEDULE_DATE_TAKEN SCHEDULE_DAY_LIMIT SCHEDULE_CANCELLED VERSION_CONFLICT EXPIRED')
 api('scheduleCreate','POST','/groups/{groupId}/schedules','F07','owner','ScheduleInput{title,startDate,endDate,timezone} (반복·시각 없음, 각 날짜가 일차)','schedule or operation','VALIDATION_ERROR TEXT_REJECTED FORBIDDEN SCHEDULE_DATE_TAKEN')
 api('scheduleUpdate','PATCH','/schedules/{scheduleId}','F08','owner','title?, startDate?, endDate?, expectedVersion, confirmOutsideRange? (v3 1차 화면 미제공·서버 호환 유지)','schedule or operation; 미확인 기간 밖 영향은 409 OUTSIDE_RANGE_CONFIRMATION_REQUIRED + details{visits,media}','VERSION_CONFLICT VALIDATION_ERROR OUTSIDE_RANGE_CONFIRMATION_REQUIRED TEXT_REJECTED FORBIDDEN SCHEDULE_CANCELLED SCHEDULE_DATE_TAKEN')
 api('scheduleCancel','POST','/schedules/{scheduleId}/cancellation','F08','owner','expectedVersion','schedule(status=cancelled)','VERSION_CONFLICT ALREADY_CANCELLED FORBIDDEN')
@@ -500,7 +501,7 @@ OPEN_QUESTIONS=[
  ('Q10','취소된 날 진입·편집·업로드','보기 전용, 편집·업로드 차단','F08 F10 F14'),
  ('Q11','설정 약관 4종과 가입 동의 4종의 목록 차이','게시 문서 전체와 동의 내역을 함께 연다','F02 F28'),
  ('Q12','기록 조회 단위(장소 id vs 방문)','방문 단위','F16'),
- ('Q13','일정 배경 사진·일정 요약 화면 재사용','사용하지 않음','F06'),
+ ('Q13','일정 배경 사진·일정 요약 화면','F10 제품 요구로 반영했다. 제품 검수는 15번 대조-01·04에서 추적한다.','F07 F10'),
  ('Q14','기록 정렬에 연도 없음','서버 시각(연도 포함) 정렬','F16'),
  ('Q15','하루 변경 100자·순서 편집 30자와 같은 날짜 제목','day_plans.title 최대100; UI12 변경만30, 기존 긴 제목 보존·부모 일정명 유지','F08 F10'),
  ('Q16','추가 설계·PM 확인 대기: 묶음 정렬의 완료 시점','임시: 첫 파일 완료 시각 고정. 첫/전체 완료·지연 재배치 확인','F16'),
@@ -572,6 +573,9 @@ api('vlogGet','GET','/vlogs/{jobId}','F30','self','jobId','작업 상태·진행
 api('vlogCancel','POST','/vlogs/{jobId}/cancellation','F30','self','jobId','취소된 작업','NOT_FOUND')
 api('vlogContent','GET','/vlogs/{jobId}/content','F30','self','jobId와 Range(선택)','완성 MP4','NOT_FOUND EXPIRED')
 
+api('scheduleCoverPrepare','POST','/schedules/{scheduleId}/cover-uploads','F10 F13 F20','owner','16:9 배경 사진 파일 규격·SHA256','일정 귀속 전송 작업','FORBIDDEN EXPIRED FILE_INVALID')
+api('scheduleCoverUpdate','PATCH','/schedules/{scheduleId}/cover','F10','owner','expectedVersion·coverAssetId 또는 null','coverAssetId·version','FORBIDDEN EXPIRED FILE_INVALID VERSION_CONFLICT')
+api('scheduleCoverStream','GET','/schedules/{scheduleId}/cover','F10 F20','member','일정 ID','검사를 통과한 배경 사진','FORBIDDEN EXPIRED NOT_FOUND MODERATION_RESTRICTED')
 api('coverStream','GET','/groups/{groupId}/cover','F04 F20','member','groupId, version?','권한과 공개 상태를 확인한 대표 사진','FORBIDDEN NOT_FOUND')
 api('mediaGet','GET','/media/{mediaId}','F16 F18','visible-member-or-author-read','mediaId, context','현재 접근 범위의 기록 메타데이터','FORBIDDEN DELETED EXPIRED')
 api('uploadTasksList','GET','/me/upload-tasks','F15','self','본인 전송 작업 필터','전송 작업 페이지','AUTH_EXPIRED')
@@ -593,17 +597,28 @@ screen('UI51','모든 모임 일정','F03 F06 F18','로그인한 현재 참여�
     ['① 현재 참여 모임 필터. groupsList 페이지를 모두 조회한다.',
      '② 6주 범위의 모임별 calendar를 최대 4개씩 조회한다. 지연된 이전 응답을 적용하지 않는다.',
      '③ 다른 모임의 같은 날 일정과 취소 상태도 표시한다. 날짜별 장소 UI08로 이동.',
-     '④ UI22에서 참여 종료 모임의 본인 보존 기록을 열 수 있다.'],
+     '④ UI22에서 참여 종료 모임의 본인 보존 기록을 열 수 있다.',
+     '모임 필터 선택은 오늘 이후 가장 가까운 활성 일차 또는 최근 과거의 활성 일차로 이동한다. 날짜별 색상 점은 최대 3개·초과 +N. 전체 필터의 현재 월 모임이 2개 이상일 때 범례를 표시한다.',
+     '성공한 모임의 월 데이터를 유지하며 부분 실패·재시도를 표시한다. 날짜 카드 장소 수·빈 상태와 월 이동 시 날짜 선택 분리는 대조-02·03·07을 따른다. 취소일 필터는 Q42.'],
     '로딩 / 재시도 / 참여 모임 없음 / 선택 날짜 일정 없음 / 취소된 일정','groupsList calendar')
-current_ui['UI10']['notes'].append('한 글자부터 350ms 후 자동 키워드 검색. 빈 검색어는 요청하지 않고 지연 응답을 폐기한다.')
+current_ui['UI10']['notes'].append('한 글자부터 장소를 추천해 드려요. 350ms 후 검색하며 검색 결과를 누르면 상세를 연다.')
 current_ui['UI14']['notes'].append('이미 올린 내 기록과 전송 전 후보를 구분한다. 기존 본인 기록의 X는 확인 후 삭제하고 한도를 갱신한다.')
+current_ui['UI14']['notes'].append('대조-06의 동영상 편집에서 시작·끝을 고르고 미리 재생한다. 선택 사본을 검증하고 기기 원본과 다른 후보는 보존한다. 고정 길이 설정은 Q43.')
 current_ui['UI14']['api'].extend(['mediaList','mediaDelete'])
 current_ui['UI50']['api'].extend(['visitGet','visitUpdate'])
 current_ui['UI50']['notes'].append('Q23 구현 제안: visitGet으로 불러오고 visitUpdate에 expectedVersion과 바뀐 필드만 전송한다. 회의 승인과 업로드 방문 버전 도입은 확인 대기.')
 current_ui['UI39']['api'].append('vlogSources')
+current_ui['UI08']['api'].extend(['scheduleDaysAdd', 'scheduleCoverPrepare', 'scheduleCoverUpdate', 'scheduleCoverStream'])
+current_ui['UI08']['notes'].append('방장의 일정 추가에서 기존 일정에 불연속 날짜를 여러 개 고른다. 모임 내 활성 날짜 충돌·같은 일정의 기존 일차·30일 한도·366일 범위·버전·멱등 요청을 검사한다.')
+current_ui['UI08']['notes'].append('일정 요약의 날짜는 해당 일정 범위다. 달력 진입에서는 모임 전체 활성 날짜를 쓰며 하루는 탭을 숨긴다. 요약·일정별 배경·2~3개 탭 너비는 15번 대조-01·04에 정리했다.')
+current_ui['UI05']['notes'].append('이 달의 일정 옆에 일차 개수. 활성 카드의 첫 장소는 여러 곳이면 첫 장소 외 N으로 표시한다.')
+current_ui['UI12']['notes'].append('장소가 없는 날은 순서 변경 안내 대신 빈 상태를 보여 주고 제목 편집을 제공한다. 대조-19를 따른다.')
+current_ui['UI40']['notes'].append('빠른 제작은 기록 미선택 장소의 앞 5개, 날짜·끝 화면, 기본 페이드와 사진 천천히 확대를 채우며 기존 값과 길이·수량 한도를 유지한다.')
+current_ui['UI45']['notes'].append('이어 재생 영상은 0.5·1·1.5·2배속을 선택한다. 사용한 원본 길이와 출력 재생 길이는 구분한다. 사진 움직임 7개를 선택한다.')
+current_ui['UI47']['notes'].append('권한 있는 영상은 음소거로 재생하고 선택한 BGM을 들려준다. 수정은 현재 장소의 편집으로 이동한다.')
 current_ui['UI48'].update(rows=[('lead','브이로그를 만들고 있어요'),('row','① 서버 진행률 또는 대기'),('row','FFmpeg · 원음 유지'),('button','② 생성 중단')],
     notes=['① vlogCreate → vlogGet. 대기·진행 작업 사용자당 2개. 저장된 초안과 원본을 재검사한다.',
-           'MP4 1080×1920 또는 1920×1080, 원음 유지, BGM 없음. 실패 후 초안을 유지한다.',
+           'MP4 1080×1920 또는 1920×1080. 원음 유지·BGM 없음이 기본이며 선택한 음소거·BGM과 배속을 적용한다. 실패 후 초안을 유지한다.',
            '② vlogCancel. 실제 서버 진행만 표시한다.'],api=['vlogCreate','vlogGet','vlogCancel'])
 current_ui['UI49'].update(rows=[('lead','영상이 완성됐어요'),('photo','① 완성 MP4 재생'),
     ('button','② 기기에 저장하기'),('hint','완성 영상은 24시간 동안 저장할 수 있어요')],
@@ -612,8 +627,14 @@ current_ui['UI49'].update(rows=[('lead','영상이 완성됐어요'),('photo','�
            '편집값 변경 또는 결과 만료 뒤에는 새로 생성한다.'],api=['vlogGet','vlogContent'])
 current_ui['UI47']['notes']=[note for note in current_ui['UI47']['notes'] if 'VB01' not in note]
 current_ui['UI47']['notes'].append('생성 버튼에서 장소 완료·유효 기록·원본 구간·한도를 다시 검사한다. 과거 VB01/02는 결함 이력으로 보존한다.')
-current_ui['UI46']['notes'].append('프로토타입의 끝 화면·음악·음소거·빠른 제작은 13번에 기록. 제품의 출력 음성은 원음 유지·BGM 없음.')
-current_ui['UI45']['notes'].append('새 프로토타입의 자막·스티커·효과·템플릿 및 제스처는 13번에 정리한다. 제품 채택 범위는 Q19.')
+current_ui['UI46']['notes'].append('날짜 제목, 2초 끝 화면·문구, 원음 유지/음소거와 분위기별 20곡·음량·미리 듣기를 설정한다. 원음 유지·BGM 없음이 기본이다.')
+current_ui['UI41']['notes'].append('브이로그 기록 선택의 사진 1~4배 확대와 이동은 대조-08을 따른다.')
+current_ui['UI45']['notes'].append('전환은 장소별·영상 기본값 상속. 자막 복사 취소, 글꼴 비교, 스티커 조작은 15번 대조-20~22를 따른다.')
+current_ui['UI46']['notes'].append('제목 스타일 12종·공통 길이 1~5초. 요일 및 스타일별 문구·장식 출력은 대조-24를 따른다.')
+current_ui['UI23']['notes'].append('공유 실패 시 링크 복사를 안내한다. 공유 시트 복귀 직후 재조회는 대조-26을 따른다.')
+current_ui['UI02']['notes'].append('표시명 지우기 버튼은 대조-26에서 제품 반영을 추적한다.')
+current_ui['UI24']['notes'].append('코드 지우기와 확인 상태 초기화는 대조-26에서 제품 반영을 추적한다.')
+current_ui['UI12']['notes'].append('제품의 미저장 이탈 확인을 유지한다(대조-27).')
 QA['F01'][:2]=[('카카오 신규·기존 로그인, Google 공급자를 켠 설정과 끈 설정','카카오 신규 UI02·기존 UI03. 두 설정에서 신규 Google 로그인·연결 진입 없음. 기존 계정 호환 수단 확인'),('카카오 로그인 중 연속 탭','버튼 잠금·인증 요청 한 건')]
 QA['F05'].append(('유효 초대 없음, 만료 또는 50회 소진 직후 동시 갱신','자동 발급 한 건, 이전 유효 초대 유지, 수동 취소 일시 중지·재개'))
 QA['F06'][2]=('두 모임의 같은 날짜, 모임 필터, 월 이동과 월별 목록','통합 화면에서 두 일정과 필터·복귀 확인, 모임 내부에는 월별 목록 표시')
@@ -624,10 +645,13 @@ QA['F14'].append(('기존 본인 파일 X, 신규 후보 있는 상태로 취소
 QA['F18'].append(('모임·참여 상태·보관순 필터와 참여 종료 후 개별 삭제','필터 정확·UI22 일괄작업 없음·본인 보존 기록 접근 유지'))
 QA['F30'][0]=('방장·참여자 모임 일정 목록 진입, 알 수 없는 groupId','두 역할에서 브이로그 진입, 없는 모임은 안내하고 생성 차단')
 QA['F30'][9]=('서버 대기·진행·시도 중 취소 및 재시도','서버 실제 작업만 표시·진행 합계 2개·초안 보존·이전 요청 콜백 무시')
-QA['F30'].append(('같은 원본으로 영상 생성·갤러리 저장·결과 만료','원본 음성·BGM 없음, 소유자 전용, 24시간 만료, 실제 기기 쓰기 확인'))
+QA['F30'].append(('기본값으로 영상 생성·갤러리 저장·결과 만료','기본값 원음 유지·BGM 없음, 소유자 전용, 24시간 만료, 실제 기기 쓰기 확인'))
+QA['F07'].append(('기존 일정에서 떨어진 날짜 2개 선택·중복·권한·응답 유실','선택 일차만 저장·날짜순 번호, 기존 보관과 기록 유지. 버전·날짜 충돌은 전부 거부. 동일 키 재전송은 최초 결과 반환'))
+QA['F06'].append(('통합 달력에서 다른 월의 모임을 선택하고 오늘로 복귀','가장 가까운 활성 일정 또는 최근 지난 활성 일정의 날짜로 이동. 일정이 없으면 현재 월 유지. 오늘 버튼에서 오늘로 복귀'))
+QA['F30'].append(('빠른 제작·사진 3초·현재 장소 수정·배속·끝 화면·음소거·음악 선택','기존 편집 유지 및 한도, 2초 끝 화면, 이어 재생 0.5·1·1.5·2배 소스 구간 재검증, 선택 음악/음소거 최종 MP4 반영'))
 OPEN_QUESTIONS[:]=[
-    ('Q19','최신 프로토타입의 추가 편집 채택 범위','현행 앱 출력 계약과 13번 프로토타입 관찰을 구분해 추적','F30') if q[0]=='Q19' else
-    ('Q20','출시 범위·실기기 성능과 새 오디오 옵션','서버 FFmpeg·원음·BGM 없음·24시간 임시 저장 정책 확정(D41)','F30') if q[0]=='Q20' else
+    ('Q19','최신 프로토타입의 추가 편집 채택 범위','2~5칸 55개는 공통. 1칸 8개 출시와 사진 움직임 일괄 적용·취소 채택을 확인','F30') if q[0]=='Q19' else
+    ('Q20','출시 범위·실기기 성능과 추가 편집 옵션','원음 유지·BGM 없음 기본값과 선택 음소거·음악은 F30. 남은 조작은 15번 대조표','F30') if q[0]=='Q20' else
     ('Q23','장소 수정 구현 제안의 회의 승인','visitGet/visitUpdate 계약 반영. 업로드의 방문 버전 추가 여부 확인','F10') if q[0]=='Q23' else q
     for q in OPEN_QUESTIONS
 ]
@@ -643,7 +667,7 @@ V3_DECISIONS.extend([
     ('D38 달력','C02/C03','모임 안 달력·내 기록 탭','통합 달력·모임 월별 목록·본인 기록 별도 진입','F06 F18','UI05·UI51·UI22'),
     ('D39 초대','C04/C12','수동 발급 중심','현재 코드 우선·168시간/50회 후 자동 발급','F05','UI23·inviteCurrent'),
     ('D40 검색·기록','C08/C10/C11','수동 검색·기존 기록 별도','한 글자 자동 검색·기존 본인 파일 개별 삭제·내 기록 축소','F09 F14 F18','UI10·UI14·UI22'),
-    ('D41 제작','11월 6일 Q20','로컬 어댑터 미연결','서버 FFmpeg·원음·BGM 없음·24시간·동시 2개','F30','UI39·UI48/49·vlog_jobs'),
+    ('D41 제작','11월 6일 Q20','로컬 어댑터 미연결','서버 FFmpeg·원음 유지 및 BGM 없음 기본값·음소거/BGM 선택·24시간·동시 2개','F30','UI39·UI48/49·vlog_jobs'),
     ('D42 판정','11월 6일','자동 판정','자동 판정 일시 중지. 공개 시점은 Q30 결정 대기','F26','콘텐츠 판정 운영 설정·조건별 TC-F26'),
     ('D43 장소·QA','11월 13일 후속','계약·오류 조사 대기','장소 수정 구현 계약·영상 오류 조사 및 검수 근거','F10 F12 F30','UI50·QA-06/07')
 ])
@@ -667,7 +691,10 @@ FOLLOW_UP_OWNERS = {'Q30': '사용자·PM·운영·백엔드',
  'Q38': '운영·개인정보 담당·법률 검토 담당·앱·백엔드',
  'Q39': 'PM·운영·개인정보 담당·백엔드',
  'Q40': 'PM·UI 담당·앱·QA',
- 'Q41': 'PM·앱·백엔드·QA'}
+ 'Q41': 'PM·앱·백엔드·QA',
+ 'Q42': 'PM·앱·백엔드·QA',
+ 'Q43': 'PM·UI 담당·앱·QA',
+ 'Q44': 'PM·UI 담당·앱·QA'}
 OPEN_QUESTIONS.extend([('Q30', '자동 판정 중지 중 공개 시점', '즉시 공개와 수동 승인 중 결정 대기. 현재 운영 시작 검사와 두 검수 분기는 F26 참조.', 'F04 F14 F15 F26'),
  ('Q31', 'A13 가입 연령과 보호자 동의', '최소 연령과 확인·동의 흐름을 결정하고 UI02, 게시 문서와 동의 이력을 대조한다.', 'F02'),
  ('Q32', 'A13 위치 포함 원본 및 백업', '현재 제공본 위치 제거를 적용한다. GPS 원본의 필요성·정리 시점·백업 복구 규칙 확인.', 'F20 F21'),
@@ -679,7 +706,10 @@ OPEN_QUESTIONS.extend([('Q30', '자동 판정 중지 중 공개 시점', '즉시
  ('Q38', '정식 약관·동의 본문과 법률 검토', '문서 4종과 정식 게시본, 법률 검토와 게시 승인 담당·마감, 시행일·재동의 검수 확인.', 'F02 F28'),
  ('Q39', '테스트 종료와 데이터 정리', '테스트 기간·참여자, 시험 기록·동의 이력·저장소/백업 정리 대상과 담당·기한·완료 증거 확인.', 'F02 F20 F21 F24'),
  ('Q40', '계정 삭제 전 확인 체크(10월 30일 점검 D16)', '현재 삭제 확인 대화상자·재인증. 체크 추가 여부 및 미체크 시 버튼·접근성 동작 확인.', 'F24'),
- ('Q41', '실제 카카오·실기기 검수 일정', '테스트 계정 2개와 실기기 확보, 실제 OAuth·링크 가입·기록·정원 경계·퇴장·접근성 검수의 담당·일정 선정.', 'F01 F02 F05 F06 F14 F16 F22 F30')])
+ ('Q41', '실제 카카오·실기기 검수 일정', '테스트 계정 2개와 실기기 확보, 실제 OAuth·링크 가입·기록·정원 경계·퇴장·접근성 검수의 담당·일정 선정.', 'F01 F02 F05 F06 F14 F16 F22 F30'),
+ ('Q42', '모임 필터의 취소일 탐색', '취소일을 자동 이동 후보에 넣을지 결정한다. 결정 전 활성 일정 탐색 및 취소일 보기 전용.', 'F06'),
+ ('Q43', '업로드 전 영상 구간 길이', '현재 60초 이내 자유 구간. 예시의 고정 길이 설정도 제공할지 확인한다. 편집 사본은 명시적으로 제출한다.', 'F13 F14'),
+ ('Q44', '독립 동영상 병합 화면', '기기 영상 순서·영상 위 글씨·MP4/WebM·음성 제한 안내의 제품 채택을 정한다.', 'F30')])
 
 QA['F26'][:2]=[
     ('자동 판정 중지 중 정상 사진·영상·텍스트 접수(Q30)',

@@ -40,6 +40,7 @@ REQUESTS={
  'groupUpdate':O({'name':S(),'coverAssetId':UUID,'restoreDefault':B(),'expectedVersion':V},['expectedVersion'],description='이름/대표사진/기본복원 중 하나 이상. 새 텍스트·이미지는 검사 후 적용. 대표사진은 4:3 자르기(v3, 이전 16:9) 결과이며 모임 카드·초대 화면 썸네일에 쓴다. 없으면 모임 이름 첫 글자.'),
  'coverPrepare':O({'file':O({'name':S(),'mime':S(),'declaredBytes':I(minimum=1,maximum=5000000),'fingerprint':S(),'width':I(minimum=1),'height':I(minimum=1)},['name','mime','declaredBytes','fingerprint'])},['file'],description='모임 대표사진: 앱에서 4:3으로 자른 JPEG/PNG/WebP, 긴 변 1600px 이하·5MB 이하. 위치 제거·검사 후 적용.'),
  'scheduleCreate':R('ScheduleInput'),
+ 'scheduleDaysAdd':O({'expectedVersion':V,'dates':A(DATE,minItems=1,maxItems=30,uniqueItems=True)},['expectedVersion','dates'],additionalProperties=False),
  'scheduleUpdate':O({'title':S(),'startDate':DATE,'endDate':DATE,'expectedVersion':V,'confirmOutsideRange':B(default=False)},['expectedVersion'],additionalProperties=False,description='제목·기간 중 하나 이상. 기간 밖이 되는 방문/기록이 있으면 confirmOutsideRange=true 없이는 409 OUTSIDE_RANGE_CONFIRMATION_REQUIRED. 기간을 바꾸면 일차를 새 기간 전체로 다시 만들고(남는 날짜의 제목·방문·취소 상태 유지), 새로 들어오는 날짜가 다른 활성 일정의 활성 일차면 409 SCHEDULE_DATE_TAKEN. v3 1차 화면은 일정 전체 기간 변경을 제공하지 않으며(하루 단위 dayUpdate 사용) 이 API는 서버 호환·운영용으로 유지한다.'),
  'dayUpdate':O({'expectedVersion':V,'title':S(minLength=1,description='NFC/trim 후 1~100 graphemes, 길이는 서비스에서 검사'),'date':DATE},['expectedVersion'],additionalProperties=False,minProperties=2,description='expectedVersion은 일정 버전. title: 모든 일정에서 day_plans.title 1~100 graphemes, null/빈값 불가. Q18 추가 설계·PM 확인 대기: 생략하면 기존 제목 유지(날짜만 변경). 프로토타입은 날짜만 변경해도 기본 제목 문자열을 저장한다. 부모 schedules.title은 변경하지 않는다. UI12 planUpdate에서만 빈값으로 기본 제목 복원 가능. date: 그날 하나를 다른 날짜로 이동. 다른 활성 일정이 쓰는 날·같은 일정의 다른 날이면 409 SCHEDULE_DATE_TAKEN. 이동하면 방문 날짜·기록일·진행 작업이 함께 옮겨지고 일차 번호를 다시 매긴다.'),
  'dayCancel':O({'expectedVersion':V},['expectedVersion'],additionalProperties=False,description='하루 취소. 기록은 남고 그날의 새 방문·파일은 409 DAY_CANCELLED. 모든 날이 취소되면 일정도 취소된다.'),
@@ -95,6 +96,7 @@ RESPONSES={
  'scheduleDetail':O({'schedule':R('Schedule'),'days':A(R('ScheduleDay')),'retention':O({'fixed':B(),'lastDate':DATE,'expiresAt':DT}),'plan':A(O({'date':DATE,'title':S(description='저장된 일차 제목 0~100. UI12에서 실제 변경할 때만 30자 제한'),'visits':A(R('Visit')),'visitCount':I(minimum=0,maximum=15),'visitLimit':I(const=15),'version':V},['date','title','visits','visitCount','visitLimit','version'],additionalProperties=False)),'version':V},['schedule','days','retention','plan','version']),
  'dayUpdate':R('DayChangeResult'),'dayCancel':R('DayChangeResult'),'dayDelete':R('DayChangeResult'),
  'scheduleCreate':R('Schedule'),
+ 'scheduleDaysAdd':R('DayChangeResult'),
  'scheduleUpdate':R('Schedule'),
  'scheduleCancel':R('Schedule'),
  'scheduleDelete':O({'deletedId':UUID,'deletedVisitIds':A(UUID)},['deletedId','deletedVisitIds'],additionalProperties=False),
@@ -179,6 +181,17 @@ def build_openapi():
     import re
     from contract_v02 import apply_revision,transport_responses
     apply_revision(globals())
+    SCHEMAS['Schedule']['properties']['coverAssetId']={'type':['string','null'],'format':'uuid'}
+    SCHEMAS['UploadTask']['properties']['coverScheduleId']=UUID
+    RESPONSES['scheduleDetail']['properties']['plan']['items']['properties'].update(
+        {'photoCount':I(minimum=0),'videoCount':I(minimum=0)})
+    REQUESTS['scheduleCoverPrepare']=O({'file':O({
+        'name':S(),'mime':S(),'declaredBytes':I(minimum=1,maximum=50000000),'fingerprint':S()
+    },['name','mime','declaredBytes','fingerprint'])},['file'])
+    REQUESTS['scheduleCoverUpdate']=O({'coverAssetId':{'type':['string','null'],'format':'uuid'},'expectedVersion':V},
+        ['coverAssetId','expectedVersion'],additionalProperties=False)
+    RESPONSES['scheduleCoverPrepare']=R('UploadTask')
+    RESPONSES['scheduleCoverUpdate']=O({'coverAssetId':{'type':['string','null'],'format':'uuid'},'version':V},['coverAssetId','version'])
     SCHEMAS['Group']['properties'].update({
         'retentionWarnings': A(O({'scheduleId':UUID,'title':S(),'lastDate':DATE,
             'urgency':S(enum=['week','last_day']),
@@ -209,6 +222,8 @@ def build_openapi():
             operation['x-required-role']=a['auth']
             operation['description']='권한: '+a['auth']+'. backend@622ee17 구현 계약. '+operation.get('description','')
             operation['x-source-commit']=extensions['source_commit']
+            if a['id']=='vlogCreate':
+                operation['description']+=' 11월 30일 보완. timeline.originalSound=keep/mute, timeline.music={id,volume(low/mid/high)}, 이어 재생 영상 클립 speed=0.5/1/1.5/2, 사진 클립 motion=none/zoomIn/zoomOut/panLeft/panRight/panUp/panDown. 생략하면 기존 기본값을 사용한다. 배치 ID는 서버 프리셋에서 다시 해석한다. 자막 3줄과 시간·글씨체·스티커·장소 라벨·제목 스타일은 브이로그 타임라인 공통 모델에서 검증한다.'
             paths.setdefault(a['path'],{})[method]=operation
             continue
         p=[]
@@ -227,6 +242,8 @@ def build_openapi():
                 for name,schema in [('Upload-Offset',I(minimum=0)),('Upload-Checksum',S(pattern='^sha256 [0-9a-f]{64}$')),('Content-Length',I(minimum=1,maximum=4194304))]:
                     op['parameters'].append(dict(name=name,**{'in':'header'},required=True,schema=schema))
             op['responses'].update(transport_responses(S,I))
+        elif a['id']=='scheduleCoverStream':
+            op['responses']['200']={'description':'현재 참여자에게 제공하는 위치 제거된 일정 배경 사진','content':{'application/octet-stream':{'schema':S(format='binary')}}}
         elif a['id']=='avatarStream':
             op['responses']['200']={'description':'위치 제거·검사 통과 프로필 사진. 사진이 없으면 404','content':{'image/*':{'schema':S(format='binary')}}}
         elif a['id'] in ['mediaStream','exportFile']:

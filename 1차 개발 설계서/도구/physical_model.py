@@ -62,6 +62,10 @@ t('vlog_jobs',[
              'CREATE INDEX vlog_jobs_user ON vlog_jobs(user_id,created_at)'])
 
 
+TABLES['schedules']['columns'].append(('cover_asset_id','uuid','현재 일정 배경 자산. 모임 대표 사진과 구분.'))
+TABLES['upload_tasks']['columns'].append(('cover_schedule_id','uuid REFERENCES schedules(id)','일정 배경의 귀속 일정. cover_group_id는 그룹의 저장 공간 할당에 사용.'))
+TABLES['upload_tasks']['constraints'].append('CONSTRAINT schedule_cover_upload_target CHECK(cover_schedule_id IS NULL OR cover_group_id IS NOT NULL)')
+
 def write_ddl(root):
     pre="""-- At that place v0.7(기능명세서 v3.5) / PostgreSQL 16. Empty database baseline, not application implementation.
 -- Run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f 001_initial.sql
@@ -81,6 +85,7 @@ SET LOCAL TIME ZONE 'Asia/Seoul';
         body+= [sql+';' for sql in d['indexes']]
     body.append('INSERT INTO kakao_place_search_quota DEFAULT VALUES;')
     body.append('ALTER TABLE groups ADD CONSTRAINT groups_cover_asset_fk FOREIGN KEY(cover_asset_id) REFERENCES assets(id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED;')
+    body.append('ALTER TABLE schedules ADD CONSTRAINT schedules_cover_asset_fk FOREIGN KEY(cover_asset_id) REFERENCES assets(id) DEFERRABLE INITIALLY DEFERRED;')
     body.append('ALTER TABLE users ADD CONSTRAINT users_avatar_asset_fk FOREIGN KEY(avatar_asset_id) REFERENCES assets(id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED;')
     # 소유 그룹을 혼동하는 대표사진 FK는 교차 테이블 guard로 검증한다.
     guards=(Path(__file__).parent/'schema_guards.sql').read_text()
