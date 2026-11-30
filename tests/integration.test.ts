@@ -71,8 +71,8 @@ async function ok(method: string, path: string, body?: any, token?: string, key?
 }
 async function user() {
   const credential = `dev:${randomUUID()}`,
-    a = await ok('POST', '/auth/attempts', { provider: 'google', deviceId: randomUUID() }),
-    u = await ok('POST', '/auth/exchange', { provider: 'google', credential, ...a });
+    a = await ok('POST', '/auth/attempts', { provider: 'kakao', deviceId: randomUUID() }),
+    u = await ok('POST', '/auth/exchange', { provider: 'kakao', credential, ...a });
   const docs = await ok('GET', '/consent-documents');
   await ok(
     'POST',
@@ -141,7 +141,7 @@ test('DB API 통합: 인증·원자 생성·멱등·권한·일정·초대·한�
   const gid = () => created.group.id,
     sid = () => created.firstSchedule.id;
   await t.test('모임 보관 안내: 확정 기한·만료와 비참여자 노출 방지', async () => {
-    for (const days of [8, 5, 1, 0, -2, -40]) {
+    for (const days of [8, 7, 5, 1, 0, -2, -40]) {
       const fixture = (await pool.query(`
         WITH basis AS (SELECT (((now() AT TIME ZONE 'Asia/Seoul')::date + $2::int) - interval '3 months')::date AS d)
         INSERT INTO schedules(group_id,title,start_date,end_date,retention_fixed_at,retention_last_date,expires_at)
@@ -149,7 +149,7 @@ test('DB API 통합: 인증·원자 생성·멱등·권한·일정·초대·한�
         RETURNING id,expires_at`, [gid(), days])).rows[0];
       try {
         // "last_day" covers the last day itself and the day before it (F03 card wording).
-        const expected = days < 0 || days > 7 ? null : days <= 1 ? 'last_day' : 'week';
+        const expected = days === 7 ? 'week' : [0, 1].includes(days) ? 'last_day' : null;
         const own = (await ok('GET', '/groups', undefined, a.token)).items.find((g: any) => g.id === gid());
         const warning = own.retentionWarnings.find((w: any) => w.scheduleId === fixture.id);
         assert.equal(warning?.urgency ?? null, expected);
@@ -361,7 +361,7 @@ test('DB API 통합: 인증·원자 생성·멱등·권한·일정·초대·한�
     const re = await ok(
       'POST',
       '/auth/reauthentication',
-      { provider: 'google', credential: a.credential, nonce: randomUUID() },
+      { provider: 'kakao', credential: a.credential, nonce: randomUUID() },
       a.token,
     );
     assert.equal(

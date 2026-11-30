@@ -1,6 +1,15 @@
 import { readFile, writeFile } from 'node:fs/promises';
 const dir = new URL('../contracts/', import.meta.url),
   design = JSON.parse(await readFile(new URL('design.openapi.json', dir), 'utf8'));
+for (const path of ['/auth/exchange', '/me/identities']) {
+  const operation = design.paths[path].post;
+  operation.description += ' D36: 신규 가입과 연결은 카카오만 지원한다. 기존 Google 연결의 API 호환은 유지한다.';
+  operation.responses['403'].description += ' 신규 Google 가입·연결은 PROVIDER_SIGNUP_DISABLED.';
+}
+const placeSearch = design.paths['/places'].get;
+placeSearch.description += ' F09: 무료 쿼터와 유료 사용 OFF를 확인한 환경에서만 외부 검색을 제공한다. 무료 한도 소진 시 검색을 중단하며 직접 등록은 유지된다.';
+placeSearch.responses['429'].description += ' 서버 일·월 한도 또는 카카오 무료 한도(공급자 400/-10 또는 429)는 PROVIDER_QUOTA_EXCEEDED.';
+placeSearch.responses['503'].description += ' 무료 운영을 확인하기 전에는 PLACE_SEARCH_NOT_ENABLED.';
 const mine = design.paths['/me/media'].get;
 mine.parameters.push({ name: 'order', in: 'query', schema: { type: 'string', enum: ['newest', 'expires_first'], default: 'newest' } });
 const mineResponse = mine.responses['200'].content['application/json'].schema;
@@ -28,7 +37,7 @@ design.components.schemas.Group.properties.retentionWarnings = {
   type: 'array', items: { type: 'object', properties: {
     scheduleId: { type: 'string', format: 'uuid' }, title: { type: 'string' },
     lastDate: { type: 'string', format: 'date' }, urgency: { enum: ['week', 'last_day'] },
-    daysLeft: { type: 'integer', minimum: 0, maximum: 7, description: '보관 마지막 날까지 남은 날. 0=오늘이 마지막 날' },
+    daysLeft: { type: 'integer', enum: [0, 1, 7], description: '보관 마지막 날까지 남은 날. 0=오늘이 마지막 날' },
   }, required: ['scheduleId', 'title', 'lastDate', 'urgency', 'daysLeft'] },
 };
 design.components.schemas.Group.properties.retentionExpired = {

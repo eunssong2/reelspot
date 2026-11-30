@@ -24,7 +24,6 @@ import {
   scheduleDays,
   syncEnvelope,
 } from './access.js';
-import { searchPlaces } from '../adapters/places.js';
 function scheduleInput(b: any) {
   period(b.startDate, b.endDate);
   demand(!b.timezone || b.timezone === 'Asia/Seoul', 'VALIDATION_ERROR');
@@ -493,37 +492,6 @@ export const groupHandlers: Record<string, Handler> = {
     }
     await syncEnvelope(c, s.id);
     return dayResult(c, s.id);
-  },
-  placesSearch: async (c) => {
-    await groupAccess(c, c.query.groupId);
-    text(
-      c.query.query ?? '',
-      100,
-      !['restaurant', 'cafe', 'lodging', 'tourism'].includes(c.query.category),
-    );
-    const result = await searchPlaces(c.query);
-    for (const p of result.places) {
-      const existing = await one(
-        c.db,
-        'SELECT id FROM places WHERE group_id=$1 AND provider=$2 AND provider_place_id=$3',
-        [c.query.groupId, result.provider, p.id],
-      );
-      if (!existing)
-        await c.db.query(
-          'INSERT INTO places(group_id,provider,provider_place_id,name,address,latitude,longitude,normalized_fingerprint) VALUES($1,$2,$3,$4,$5,$6,$7,$8)',
-          [
-            c.query.groupId,
-            result.provider,
-            p.id,
-            p.name,
-            p.address,
-            p.lat,
-            p.lng,
-            hash(result.provider + ':' + p.id),
-          ],
-        );
-    }
-    return result;
   },
   visitCreate: async (c) => {
     const s = await scheduleAccess(c, c.params.scheduleId, false, true);

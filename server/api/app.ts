@@ -19,6 +19,7 @@ import { dispatch, handlers, operationKinds } from './dispatch.js';
 import { newCase } from '../services/operations.js';
 import { operation, streamFile } from '../services/records.js';
 import { groupAccess } from '../services/access.js';
+import { searchGroupPlaces } from '../services/places.js';
 import { registerKakaoLogin, kakaoLoginReady, googleLoginReady } from '../services/kakao-login.js';
 export const contract = JSON.parse(
   await readFile(new URL('../../contracts/openapi.json', import.meta.url), 'utf8'),
@@ -180,7 +181,7 @@ export async function buildApp(opts: { logging?: boolean } = {}) {
     for (const [method, definition] of Object.entries<any>(methods)) {
       const id = definition.operationId;
       if (!id) continue;
-      demand(handlers[id], `MISSING_HANDLER_${id}`);
+      demand(handlers[id] || id === 'placesSearch', `MISSING_HANDLER_${id}`);
       const schema = definition.requestBody?.content?.['application/json']?.schema,
         validate = schema ? ajv.compile(rewrite(schema)) : null;
       const queryProps = Object.fromEntries(
@@ -226,7 +227,7 @@ export async function buildApp(opts: { logging?: boolean } = {}) {
           const isOps = id.startsWith('ops');
           let actor: any, operator: any, viewer: any;
           if (id === 'invitePreview' && bearer) {
-            // Optional: a signed-in member previewing the group's own invite does not use it up.
+            // Current members still consume a successful preview and receive alreadyMember.
             try {
               viewer = await authenticate(bearer);
             } catch {
@@ -250,6 +251,10 @@ export async function buildApp(opts: { logging?: boolean } = {}) {
             }
             demand(actor.status !== 'restricted' || restrictedIds.has(id), 'ACCESS_REVOKED', 403);
             demand(actor.status !== 'onboarding' || onboardingIds.has(id), 'CONSENT_REQUIRED', 403);
+          }
+          if (id === 'placesSearch') {
+            const result = await searchGroupPlaces(actor, query);
+            return reply.header('Cache-Control', 'private, no-store').header('X-Request-Id', req.id).send(result);
           }
           const mutation = !['get', 'head'].includes(method) && id !== 'uploadChunk',
             key = req.headers['idempotency-key'];

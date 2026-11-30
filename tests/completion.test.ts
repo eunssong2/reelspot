@@ -63,6 +63,31 @@ test('Google HTTPS 인가 코드 교환: 비밀키 서버 한정·nonce·취소�
   await call(`/v1/auth/google/callback?state=${cancelled.state}&error=access_denied`);
   assert.equal((await call('/v1/auth/google/finish',{state:cancelled.state,verifier})).json().code,'AUTH_CANCELLED');
 });
+test('D36: Google 신규 가입·연결은 거부하고 기존 Google 계정과 재인증은 유지', {skip:!enabled}, async () => {
+  const subject = randomUUID();
+  const googleAttempt = async () => ok('/v1/auth/attempts', { provider: 'google', deviceId: 'legacy-fixture' });
+  const exchange = async () => call('/v1/auth/exchange', { provider: 'google', credential: `dev:${subject}`, ...await googleAttempt() });
+  const rejection = await exchange();
+  assert.equal(rejection.statusCode, 403);
+  assert.equal(rejection.json().code, 'PROVIDER_SIGNUP_DISABLED');
+  const id = await tx(async (db) => {
+    const user = (await db.query("INSERT INTO users(display_name,status) VALUES('기존 계정','active') RETURNING id")).rows[0];
+    await db.query("INSERT INTO identities(user_id,provider,provider_subject) VALUES($1,'google',$2)", [user.id, subject]);
+    return user.id;
+  });
+  const existing = await exchange();
+  assert.equal(existing.statusCode, 200, existing.body);
+  const { user, session } = existing.json();
+  assert.equal(user.id, id);
+  const { reauthProof } = await ok('/v1/auth/reauthentication', {
+    provider: 'google', credential: `dev:${subject}`, nonce: (await googleAttempt()).nonce,
+  }, session.accessToken);
+  const link = await call('/v1/me/identities', { provider: 'google', credential: `dev:${randomUUID()}`, reauthProof }, session.accessToken);
+  assert.equal(link.statusCode, 403);
+  assert.equal(link.json().code, 'PROVIDER_SIGNUP_DISABLED');
+  const listed = await ok('/v1/me/identities', undefined, session.accessToken);
+  assert.deepEqual(listed.identities.map((identity: { provider: string }) => identity.provider), ['google']);
+});
 test('F02: 필수 2개·선택 2개 동의, 선택 미동의 기록·안내 문서 구분', {skip:!enabled}, async () => {
   const docs=await ok('/v1/consent-documents');
   const privacy=docs.documents.find((d:any)=>d.itemKey==='privacy');

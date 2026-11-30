@@ -76,8 +76,8 @@ async function fail(method: string, path: string, body: any, token: string, stat
 }
 async function user() {
   const credential = `dev:${randomUUID()}`,
-    a = await ok('POST', '/auth/attempts', { provider: 'google', deviceId: randomUUID() }),
-    u = await ok('POST', '/auth/exchange', { provider: 'google', credential, ...a });
+    a = await ok('POST', '/auth/attempts', { provider: 'kakao', deviceId: randomUUID() }),
+    u = await ok('POST', '/auth/exchange', { provider: 'kakao', credential, ...a });
   const docs = await ok('GET', '/consent-documents');
   await ok(
     'POST',
@@ -438,7 +438,7 @@ test('계정 삭제는 프로필 사진도 정리', { skip: !enabled }, async ()
   });
   const p = await ok('GET', '/me/profile', undefined, a.token);
   await ok('PATCH', '/me/profile', { avatarAssetId: asset.id, expectedVersion: p.version }, a.token);
-  const re = await ok('POST', '/auth/reauthentication', { provider: 'google', credential: a.credential, nonce: randomUUID() }, a.token);
+  const re = await ok('POST', '/auth/reauthentication', { provider: 'kakao', credential: a.credential, nonce: randomUUID() }, a.token);
   await ok('POST', '/me/deletion', { reauthProof: re.reauthProof, confirmAllOwnMediaDeletion: true }, a.token);
   for (let n = 0; n < 50 && (await cleanupOne()); n++);
   const u = await tx((db) => one(db, 'SELECT avatar_asset_id FROM users WHERE id=$1', [a.id]));

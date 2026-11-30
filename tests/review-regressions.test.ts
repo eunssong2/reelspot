@@ -33,7 +33,7 @@ const expected: Record<string, unknown> = {
   'upload-limits expired': [410, 'EXPIRED'],
   'last day = D+0: warnings': ['last_day'],
   'last day = D+1: warnings': ['last_day'],
-  'last day = D+6: warnings': ['week'],
+  'last day = D+6: warnings': [],
   'last day = D+7: warnings': ['week'],
   'malformed JSON': [400, 'VALIDATION_ERROR', false],
 };
@@ -83,8 +83,8 @@ async function ok(m: string, p: string, b?: any, t?: string) {
 }
 async function user() {
   const credential = `dev:${randomUUID()}`;
-  const a = await ok('POST', '/auth/attempts', { provider: 'google', deviceId: randomUUID() });
-  const u = await ok('POST', '/auth/exchange', { provider: 'google', credential, ...a });
+  const a = await ok('POST', '/auth/attempts', { provider: 'kakao', deviceId: randomUUID() });
+  const u = await ok('POST', '/auth/exchange', { provider: 'kakao', credential, ...a });
   const docs = await ok('GET', '/consent-documents');
   await ok(
     'POST',
@@ -104,7 +104,7 @@ const reauth = async (u: any) =>
     await ok(
       'POST',
       '/auth/reauthentication',
-      { provider: 'google', credential: u.credential, nonce: randomUUID() },
+      { provider: 'kakao', credential: u.credential, nonce: randomUUID() },
       u.token,
     )
   ).reauthProof;

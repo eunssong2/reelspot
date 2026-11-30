@@ -9,7 +9,7 @@ API 서버·미디어 작업자·운영 웹·DB 마이그레이션·API 계약�
 | `docs` | `samsun/docs` | 기능명세서·1차 개발 설계서·회의록 |
 | `feature/ui-prototype` | `samsun/feature-ui-prototype` | 디자이너·PM의 UI 프로토타입(기능 기준) |
 
-> 현재 구현 기준은 `docs@ded2a6c`의 기능명세 v3.2·설계 v0.5.0(2026-11-04)입니다. 변경·제거 범위, 검증 결과와 남은 결정은 [후보 수명·복구 안내 보완 및 최신 검증](docs/2026-11-04_후보수명_복구안내_보완.md)에 기록했습니다. F30 편집 UI는 연결했으며 실제 영상 합성·결과 저장은 Q20 결정 대기입니다.
+> 현행 요구 기준은 `docs@a6940b8`의 기능명세 v3.5·설계 v0.7입니다. F30 서버 영상 생성과 결과 보관은 구현됐습니다. 출시 범위와 추가 편집 채택, 운영 공개 시점(Q30)은 회의 안건에서 추적합니다.
 
 > 테스트 서버: HTTPS 연결과 가입이 동작하며 `MODERATION_MODE=disabled`입니다. [현재 서버 설정](docs/2026-11-01_테스트_서버_운영.md), [HTTPS 연결](docs/HTTPS_연결.md), [확정 기능 구현현황](docs/2026-10-30_확정기능_구현현황.md).
 
@@ -80,6 +80,8 @@ API 계약을 바꾸면 `npm run contracts`로 `contracts/generated.ts`를 다�
 | `GOOGLE_CLIENT_ID` | 서버가 검증하는 Google ID 토큰 audience |
 | `KAKAO_APP_ID` | 카카오 access token의 발급 앱 검증 |
 | `KAKAO_REST_KEY` | 서버의 카카오 장소 검색과 로그인 코드 교환. REST 키는 서버에만 보관 |
+| `KAKAO_PLACES_FREE_QUOTA_CONFIRMED`, `KAKAO_PLACES_DAILY_LIMIT`, `KAKAO_PLACES_MONTHLY_LIMIT` | F09. 무료 쿼터 적용·유료 추가 사용 OFF·한국 시각 자정의 일간/월간 초기화를 확인한 환경에서만 `true`로 설정하고 이 API에 배정한 무료 요청 수를 입력 |
+| `KAKAO_PLACES_RESET_CONFIRMED_AT` | 카카오가 400/-10 또는 429를 반환한 뒤 실제 쿼터 초기화를 확인한 RFC 3339 시각. 차단 기록 이후의 확인 시각을 API 런타임 설정에 반영해야 재개 |
 | `KAKAO_CLIENT_SECRET`, `KAKAO_REDIRECT_URI` | 서버 로그인 비밀키와 등록한 콜백 주소 |
 | `MODERATION_MODE=review` | 엔진이 없거나 실패하면 비공개 운영 검토 |
 | `MODERATION_URL`, `MODERATION_TOKEN` | 판정 어댑터. 텍스트는 JSON, 미디어는 multipart로 전달, `{verdict: passed\|review\|rejected}` 반환 |
@@ -88,6 +90,8 @@ API 계약을 바꾸면 `npm run contracts`로 `contracts/generated.ts`를 다�
 | `OPS_HOLIDAYS` | 이의 3영업일 계산에서 제외할 한국 휴일(YYYY-MM-DD 쉼표 구분). 주말은 자동 제외 |
 
 `NODE_ENV=production`에서는 개발 인증·개발 운영 토큰·개발 판정 대역으로 시작할 수 없습니다. `db:seed`의 약관은 개발용 예시입니다. 실제 문서·동의 버전·문의 연락처·공급자 등록 정보와 실연동 검수가 필요합니다.
+
+장소 검색을 열기 전에 `019_kakao_place_search_quota.sql`을 적용합니다. 이 한도는 서버의 장소 검색 요청을 집계합니다. 같은 카카오 앱의 지도 SDK나 다른 API 사용량도 콘솔에서 확인한 뒤 여유분을 두고 장소 검색 한도를 설정합니다. 검색이 중단되어도 기존 방문 조회와 직접 등록은 사용할 수 있습니다. Compose의 `env_file`을 갱신했다면 새 환경이 적용되도록 API 컨테이너를 다시 생성합니다.
 
 ## 검증
 

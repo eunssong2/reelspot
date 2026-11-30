@@ -1,5 +1,6 @@
 import { config } from '../core/config.js';
 import { demand, DomainError } from '../core/errors.js';
+import { kakaoPlaceSearchQuota } from './place-search-quota.js';
 
 export function coordinates(value: unknown, size: 2 | 4): number[] | null {
   if (value == null || value === '') return null;
@@ -24,7 +25,7 @@ export function distanceMeters(a: number[], b: number[]): number {
     Math.sin(dlat / 2) ** 2 + Math.cos(a[1] * rad) * Math.cos(b[1] * rad) * Math.sin(dlng / 2) ** 2;
   return Math.round(6371000 * 2 * Math.asin(Math.min(1, Math.sqrt(h))));
 }
-export async function searchPlaces(q: Record<string, any>) {
+export async function searchPlaces(q: Record<string, any>, quota = kakaoPlaceSearchQuota) {
   const provider = 'kakao'; // D13/Q5: production search remains Kakao in Seoul.
   const center = coordinates(q.center, 2),
     bounds = coordinates(q.bounds, 4);
@@ -72,11 +73,19 @@ export async function searchPlaces(q: Record<string, any>) {
         u.searchParams.set('y', String(center[1]));
       }
       if (q.sort === 'distance') u.searchParams.set('sort', 'distance');
+      await quota.reserve();
       const r = await fetch(u, {
         headers: { Authorization: `KakaoAK ${key}` },
         signal: AbortSignal.timeout(10000),
       });
-      demand(r.status !== 429, 'PROVIDER_QUOTA_EXCEEDED', 429);
+      const providerError = r.status === 400
+        ? await r.json().catch(() => null) as { code?: unknown } | null
+        : null;
+      // Kakao Maps documents HTTP 400 / -10 for exhausted free quota.
+      if (r.status === 429 || providerError?.code === -10 || providerError?.code === '-10') {
+        await quota.block();
+        throw new DomainError('PROVIDER_QUOTA_EXCEEDED', 429);
+      }
       demand(r.ok, 'PROVIDER_UNAVAILABLE', 503);
       const data = (await r.json()) as any;
       isEnd = data.meta?.is_end ?? true;

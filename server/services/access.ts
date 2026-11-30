@@ -3,7 +3,7 @@ import type { Context } from '../core/context.js';
 import { demand } from '../core/errors.js';
 import { date, isExpired } from '../core/policy.js';
 export async function groupAccess(
-  c: Context,
+  c: Pick<Context, 'db' | 'actor'>,
   id: string,
   owner = false,
   allowRestricted = false,
@@ -145,7 +145,7 @@ export async function groupDto(c: Context, g: any) {
        CASE WHEN retention_last_date <= (now() AT TIME ZONE 'Asia/Seoul')::date + 1 THEN 'last_day' ELSE 'week' END urgency,
        (retention_last_date - (now() AT TIME ZONE 'Asia/Seoul')::date)::int days_left
      FROM schedules WHERE group_id=$1 AND status<>'deleted' AND retention_fixed_at IS NOT NULL
-       AND expires_at>now() AND retention_last_date<=(now() AT TIME ZONE 'Asia/Seoul')::date+7
+       AND expires_at>now() AND retention_last_date - (now() AT TIME ZONE 'Asia/Seoul')::date IN (0,1,7)
      ORDER BY expires_at,id`,
     [g.id],
   );

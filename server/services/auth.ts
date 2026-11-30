@@ -107,6 +107,7 @@ export const authHandlers: Record<string, Handler> = {
       [c.body.provider, identity.subject],
     );
     if (!u) {
+      demand(c.body.provider === 'kakao', 'PROVIDER_SIGNUP_DISABLED', 403);
       u = await one(c.db, 'INSERT INTO users(display_name) VALUES($1) RETURNING *', [
         text(
           [...new Intl.Segmenter('ko', { granularity: 'grapheme' }).segment(identity.name)]
@@ -227,11 +228,13 @@ export const authHandlers: Record<string, Handler> = {
       [c.body.provider, i.subject],
     );
     demand(!old || old.user_id === c.actor.id, 'IDENTITY_IN_USE', 409);
-    if (!old)
+    if (!old) {
+      demand(c.body.provider === 'kakao', 'PROVIDER_SIGNUP_DISABLED', 403);
       await c.db.query(
         'INSERT INTO identities(user_id,provider,provider_subject) VALUES($1,$2,$3)',
         [c.actor.id, c.body.provider, i.subject],
       );
+    }
     await rememberKakaoCredential(c,c.body.provider,i.subject,c.body.credential);
     return authHandlers.identitiesList(c);
   },

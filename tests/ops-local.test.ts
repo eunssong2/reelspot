@@ -35,8 +35,8 @@ test('문서 dry-run은 DB 접속 없이 본문·승인 검증, 해시 계산만
 });
 
 test('가입은 판정 서비스 장애에도 즉시 완료하고 인증·약관·이름 검증은 유지', { skip: !enabled }, async (t) => {
-  const attempt = await call('/auth/attempts', { provider: 'google', deviceId: randomUUID() });
-  const login = await call('/auth/exchange', { provider: 'google', credential: 'dev:' + randomUUID(), ...attempt });
+  const attempt = await call('/auth/attempts', { provider: 'kakao', deviceId: randomUUID() });
+  const login = await call('/auth/exchange', { provider: 'kakao', credential: 'dev:' + randomUUID(), ...attempt });
   const token = login.session.accessToken;
   const docs = await call('/consent-documents');
   const consents = docs.documents.filter((d: any) => d.kind === 'consent').map((d: any) => ({ documentId: d.id, version: d.version, agreed: true }));
@@ -76,8 +76,8 @@ test('가입은 판정 서비스 장애에도 즉시 완료하고 인증·약관
 test('즉시 가입→모임 텍스트 승인→사진 증거 열람·승인·반려, 감사 기록과 중복 방지', { skip: !enabled }, async () => {
   const dir = await mkdtemp(join(tmpdir(), 'atp-local-review-'));
   try {
-    const attempt = await call('/auth/attempts', { provider:'google',deviceId:randomUUID() });
-    const login = await call('/auth/exchange', { provider:'google',credential:'dev:'+randomUUID(),...attempt });
+    const attempt = await call('/auth/attempts', { provider:'kakao',deviceId:randomUUID() });
+    const login = await call('/auth/exchange', { provider:'kakao',credential:'dev:'+randomUUID(),...attempt });
     const token = login.session.accessToken;
     const docs = await call('/consent-documents');
     const onboarding = await call('/onboarding', { displayName:'수동 검토 확인',consents:docs.documents.filter((d:any)=>d.kind==='consent').map((d:any)=>({documentId:d.id,version:d.version,agreed:true})) }, token);

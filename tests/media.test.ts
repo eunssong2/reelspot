@@ -131,8 +131,8 @@ test('MP4 location atom is removed without rejecting an otherwise valid recordin
 });
 async function user() {
   const credential = `dev:${randomUUID()}`,
-    p = await call('POST', '/auth/attempts', { provider: 'google', deviceId: 'media-test' }),
-    r = await call('POST', '/auth/exchange', { provider: 'google', credential, ...p }),
+    p = await call('POST', '/auth/attempts', { provider: 'kakao', deviceId: 'media-test' }),
+    r = await call('POST', '/auth/exchange', { provider: 'kakao', credential, ...p }),
     token = r.session.accessToken,
     d = await call('GET', '/consent-documents', undefined);
   await call(
