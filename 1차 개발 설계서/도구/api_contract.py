@@ -179,6 +179,14 @@ def build_openapi():
     import re
     from contract_v02 import apply_revision,transport_responses
     apply_revision(globals())
+    SCHEMAS['Group']['properties'].update({
+        'retentionWarnings': A(O({'scheduleId':UUID,'title':S(),'lastDate':DATE,
+            'urgency':S(enum=['week','last_day']),
+            'daysLeft':I(enum=[0,1,7],description='KST 기준 만료 당일·1일 전·7일 전에만 반환')},
+            ['scheduleId','title','lastDate','urgency','daysLeft'])),
+        'retentionExpired': A(O({'scheduleId':UUID,'title':S(),'lastDate':DATE},
+            ['scheduleId','title','lastDate']),description='만료 후 30일 동안 카드에 표시하는 일정'),
+    })
     paths={}
     extensions=json.loads((ROOT/'기준/서버 확장 계약 622ee17.json').read_text())
     extension_schemas={}
@@ -234,9 +242,13 @@ def build_openapi():
                 op['responses']['200']['description']='이미 확정된 동일 멱등 요청 결과. 신규 접수는202.'
         for code,label in [('400','입력/규격 오류'),('401','인증 만료/재인증 필요'),('403','권한/참여/차단/운영 제한'),('404','대상 없음'),('409','버전/상태/멱등본문 충돌'),('410','삭제/만료/종료'),('413','파일 크기 초과'),('429','요청률 제한'),('503','공급자/서비스 일시 장애')]:
             op['responses'][code]={'description':label,'content':{'application/json':{'schema':R('Error')}}}
+        if a['id'] in ['authExchange','identityLink']:
+            op['description']+=' D36에 따라 새 가입·연결은 카카오만 지원한다. 기존 Google 연결의 서버 호환은 유지한다.'
+            op['responses']['403']['description']+=' 신규 Google 가입·연결은 PROVIDER_SIGNUP_DISABLED.'
         if a['id']=='placesSearch':
             op['description']+=' F09 월 0원 우선. 무료 쿼터를 확인한 환경에서 외부 검색을 제공하고 소진 시 초기화 확인까지 중단한다. 유료 전환은 제외하고 visitCreate의 직접 등록은 유지한다.'
-            op['responses']['429']['description']='요청률 제한 또는 외부 검색 무료 한도 소진(PROVIDER_QUOTA_EXCEEDED). 한도 소진 시 검색 중단 안내와 직접 등록 진입 제공.'
+            op['responses']['429']['description']='일반 요청률 제한은 RATE_LIMITED. 서버 일·월 한도나 카카오 무료 한도(공급자 400/-10 또는 429)는 PROVIDER_QUOTA_EXCEEDED. 자동 재시도를 중단하고 직접 등록을 제공한다.'
+            op['responses']['503']['description']='REST 키가 설정됐지만 무료 운영 확인 또는 유효한 한도가 없으면 PLACE_SEARCH_NOT_ENABLED. REST 키 미설정(운영) 또는 공급자 장애는 PROVIDER_UNAVAILABLE.'
         if a['id'] in ['uploadHead','uploadChunk']:
             op['responses']['428']={'description':'필수 전송 헤더 누락','content':{'application/json':{'schema':R('Error')}}}
         if a['method']=='HEAD':

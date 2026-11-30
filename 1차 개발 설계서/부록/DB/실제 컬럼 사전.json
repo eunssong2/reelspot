@@ -644,6 +644,48 @@
     "column_default": "1"
   },
   {
+    "table_name": "kakao_place_search_quota",
+    "column_name": "singleton",
+    "data_type": "boolean",
+    "is_nullable": "NO",
+    "column_default": "true"
+  },
+  {
+    "table_name": "kakao_place_search_quota",
+    "column_name": "day_start",
+    "data_type": "date",
+    "is_nullable": "NO",
+    "column_default": "CURRENT_DATE"
+  },
+  {
+    "table_name": "kakao_place_search_quota",
+    "column_name": "day_requests",
+    "data_type": "integer",
+    "is_nullable": "NO",
+    "column_default": "0"
+  },
+  {
+    "table_name": "kakao_place_search_quota",
+    "column_name": "month_start",
+    "data_type": "date",
+    "is_nullable": "NO",
+    "column_default": "(date_trunc('month'::text, (CURRENT_DATE)::timestamp with time zone))::date"
+  },
+  {
+    "table_name": "kakao_place_search_quota",
+    "column_name": "month_requests",
+    "data_type": "integer",
+    "is_nullable": "NO",
+    "column_default": "0"
+  },
+  {
+    "table_name": "kakao_place_search_quota",
+    "column_name": "provider_blocked_at",
+    "data_type": "timestamp with time zone",
+    "is_nullable": "YES",
+    "column_default": null
+  },
+  {
     "table_name": "media",
     "column_name": "id",
     "data_type": "uuid",

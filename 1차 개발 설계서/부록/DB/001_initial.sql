@@ -5,6 +5,7 @@ SELECT pg_advisory_xact_lock(74103102);
 CREATE SCHEMA atp;
 REVOKE ALL ON SCHEMA atp FROM PUBLIC;
 SET LOCAL search_path = atp, pg_catalog;
+SET LOCAL TIME ZONE 'Asia/Seoul';
 CREATE TABLE users (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   display_name text NOT NULL CHECK (btrim(display_name) <> '' AND display_name !~ E'[\n\r]'),
@@ -1046,6 +1047,27 @@ COMMENT ON COLUMN export_jobs.expires_at IS '준비결과24h, 실제 GET은 재�
 
 CREATE INDEX export_jobs_user_idx ON export_jobs(user_id,created_at DESC);
 
+CREATE TABLE kakao_place_search_quota (
+  singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
+  day_start date NOT NULL DEFAULT CURRENT_DATE,
+  day_requests integer NOT NULL DEFAULT 0 CHECK (day_requests >= 0),
+  month_start date NOT NULL DEFAULT date_trunc('month', CURRENT_DATE)::date,
+  month_requests integer NOT NULL DEFAULT 0 CHECK (month_requests >= 0),
+  provider_blocked_at timestamptz
+);
+
+COMMENT ON COLUMN kakao_place_search_quota.singleton IS '공유 API 요청 예산을 담는 단일 행';
+
+COMMENT ON COLUMN kakao_place_search_quota.day_start IS '현재 집계 날짜(KST)';
+
+COMMENT ON COLUMN kakao_place_search_quota.day_requests IS '해당 날짜에 예약한 외부 장소 검색 호출 수';
+
+COMMENT ON COLUMN kakao_place_search_quota.month_start IS '현재 집계 월의 첫 날짜(KST)';
+
+COMMENT ON COLUMN kakao_place_search_quota.month_requests IS '해당 월에 예약한 외부 장소 검색 호출 수';
+
+COMMENT ON COLUMN kakao_place_search_quota.provider_blocked_at IS '외부 공급자가 한도 소진을 알려 API가 차단을 저장한 시각';
+
 CREATE TABLE vlog_jobs (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id uuid NOT NULL REFERENCES users(id) ON DELETE NO ACTION,
@@ -1097,6 +1119,8 @@ COMMENT ON COLUMN vlog_jobs.expires_at IS '임시 결과 보관 기한';
 CREATE INDEX vlog_jobs_pending ON vlog_jobs(created_at) WHERE state='queued';
 
 CREATE INDEX vlog_jobs_user ON vlog_jobs(user_id,created_at);
+
+INSERT INTO kakao_place_search_quota DEFAULT VALUES;
 
 ALTER TABLE groups ADD CONSTRAINT groups_cover_asset_fk FOREIGN KEY(cover_asset_id) REFERENCES assets(id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED;
 

@@ -106,6 +106,11 @@ for t in TABLES:
   t['fields'].append(('cover_group_id','uuid','NULL, FK groups','대표사진 작업일 때만 지정'))
   t['rules'].append('submission_id·cover_group_id·avatar_user_id 중 정확히 하나(v3 프로필 사진 추가). 대표사진 완료는 현재방장·그룹버전·규격·위치제거·검사 재검증 후 asset 생성하며 media/submission은 생성하지 않는다.')
 
+table('kakao_place_search_quota','카카오 장소 검색 일·월 예산 및 공급자 차단','F09',[],[],[
+ '같은 DB의 API 인스턴스가 공유하는 행을 잠근 뒤 호출을 예약한다. 날짜·월 경계는 한국 시간을 사용한다.',
+ '공급자가 한도 소진을 알리면 차단 시각을 기록한다. 운영 초기화 확인과 API 재시작 이후 잔여 예산을 다시 확인한다.',
+])
+
 # v0.2: 문서 사전도 실행 DDL의 컬럼·타입·기본값을 그대로 사용한다.
 from physical_model import TABLES as PHYSICAL_TABLES
 for _t in TABLES:

@@ -248,7 +248,7 @@ def build_docs():
         for p in paragraphs:d.p(p)
         if title.startswith('8 '):d.table(['구분','필요 조건','개발 방식','완료 조건'],EXTERNAL)
     d.h('11 검증 파일 안내')
-    d.table(['자료','범위'],[['기준/기준선.json','정책 원본 SHA256·독립 패키지 기준'],['기준/재사용후보.json','DayLog 경로·파일 hash·선별 조건·선언 버전'],['부록/DB/검증결과.json','초기 DDL/DB 제약/정원 경쟁'],['부록/DB/실제 컬럼 사전.json','실행 DB에서 조회한 타입·NULL·기본값'],['부록/계약예제/examples.json','정상·오류 JSON 예제'],['부록/계약예제/검증결과.json','OpenAPI 예제 유효성'],['06 검수 및 추적.xlsx','자동/경쟁/기기/수동 검수 방식·실제 기능 결과 미실행']]);d.save()
+    d.table(['자료','범위'],[['기준/기준선.json','정책 원본 SHA256·독립 패키지 기준'],['기준/재사용후보.json','DayLog 경로·파일 hash·선별 조건·선언 버전'],['부록/DB/검증결과.json','초기 DDL/DB 제약/정원 경쟁'],['부록/DB/실제 컬럼 사전.json','실행 DB에서 조회한 타입·NULL·기본값'],['부록/계약예제/examples.json','정상·오류 JSON 예제'],['부록/계약예제/검증결과.json','OpenAPI 예제 유효성'],['06 검수 및 추적.xlsx','staging 기대값·실행 상태 및 격리 Android 15 근거'],['14 계정 호환과 장소 검색 운영 설계.md','오류 응답, F21 알림 날짜, 019와 무료 검색 운영 설정']]);d.save()
 
 def build_tracking():
     wb=Workbook();wb.remove(wb.active)
@@ -257,14 +257,20 @@ def build_tracking():
     assert {q for refs in QA_PENDING_DECISIONS.values() for q in refs}<={q[0] for q in OPEN_QUESTIONS}
     sheet(wb,'추가대조',['ID','발견','근거','보완','기능·화면','검증 경계'],FINDINGS,[12,55,75,85,30,65])
     sheet(wb,'11월3일요청',['ID','원문 항목','현행 기준','설계 영향','검증·남은 항목','상태'],CHANGE_REQUESTS,[12,55,65,65,100,30])
-    review_path=ROOT/'기준/Android15 검수 현황.json'
-    review=json.loads(review_path.read_text()) if review_path.exists() else {}
-    device_cases=review.get('cases',[])
-    evidence_by_tc={}
-    for row,case in enumerate(device_cases,2):
-        for tc in case['tc']:
-            assert tc in known_cases,tc
-            evidence_by_tc.setdefault(tc,[]).append((row,case['id']))
+    device_reviews = {
+        '11월27일 Android15': ROOT / '기준/Android15 검수 현황.json',
+        '후속 Android15': ROOT / '기준/후속 Android15 검수 현황.json',
+    }
+    device_sheets = {
+        name: json.loads(path.read_text())['cases']
+        for name, path in device_reviews.items() if path.exists()
+    }
+    evidence_by_tc = {}
+    for name, cases in device_sheets.items():
+        for row, case in enumerate(cases, 2):
+            for tc in case['tc']:
+                assert tc in known_cases, tc
+                evidence_by_tc.setdefault(tc, []).append((name, row, case['id']))
     feature_rows=[];qa_rows=[]
     for i in range(1,31):
         f=f'F{i:02}';uis=[s['id'] for s in SCREENS if f in s['features']];ops=[a['id'] for a in APIS if f in a['features']];tables=[t['name'] for t in TABLES if f in t['features']]
@@ -276,10 +282,10 @@ def build_tracking():
         for j,(scenario,expected) in enumerate(QA[f],1):
             pending=QA_PENDING_DECISIONS.get(f'TC-{f}-{j:02}',[])
             if pending:
-                expected='('+', '.join(('Q21 구현·검증 대기' if q=='Q21' else q+' 결정 대기' if q in FOLLOW_UP_OWNERS else q+' 임시') for q in pending)+') '+expected+'\n확정 시 명세·API·화면과 이 검수 기대결과를 함께 갱신한다. 확인 항목의 확정·승인 완료를 뜻하지 않는다.'
+                expected='('+', '.join(('Q21 인계·추가 검증' if q=='Q21' else q+' 결정 대기' if q in FOLLOW_UP_OWNERS else q+' 임시') for q in pending)+') '+expected+'\n확정 시 명세·API·화면과 이 검수 기대결과를 함께 갱신한다. 확인 항목의 확정·승인 완료를 뜻하지 않는다.'
             tc=f'TC-{f}-{j:02}'
             refs=evidence_by_tc.get(tc,[])
-            evidence='11월27일 Android15 '+', '.join(key for _,key in refs) if refs else ''
+            evidence = ' · '.join(f'{name} {key}' for name, _, key in refs)
             qa_rows.append([tc,f,label(f),'P0' if f in ['F01','F05','F15','F17','F18','F20','F21','F22','F23','F24','F26'] else 'P1',scenario,expected,', '.join(VLOG_QA_UI.get(j, ['UI48','UI49']) if f=='F30' else uis),('Android 로컬 UI·예시 데이터; 키보드/TalkBack은 에뮬레이터와 실기기 구분' if f=='F30' and 17<=j<=20 else 'staging 실제연동+실기기/서버경쟁 주입'),'결정 대기' if any(q in FOLLOW_UP_OWNERS for q in pending) else '미실행',('Android 15/API 35 격리 근거' if refs else ''),evidence,defect_ids_for_test(j) if f=='F30' else '',('로컬 화면 조작·키보드/TalkBack 관찰; 서버/API 통합 불필요' if f=='F30' and 17<=j<=20 else test_method(f,scenario))])
     sheet(wb,'요구사항추적',['기능ID','기능명','UI','API','DB','테스트','구현·검수상태'],feature_rows,[12,40,48,90,80,65,40])
     sheet(wb,'공통정책추적',['정책ID','정책','기능','핵심 검수'],[
@@ -299,7 +305,7 @@ def build_tracking():
     sheet(wb,'계약통합검수',['ID','대상','입력·행동','기대결과','실행 방식','서버 검수 결과'],[[*r,'미실행'] for r in CONTRACT_CASES],[16,35,85,100,50,24])
     sheet(wb,'보완개발순서',['순서','범위','필수 선행 조건','완료 문턱'],[
       ['1 계약/기술 검증','기준선·DDL·전송·SDK·혼합파일','파일/스크립트와 실제 환경 준비','스키마·예제·기술 검증 결과 기록'],
-      ['2 계정/모임/초대','F01~F05 + 최소 파일 처리 뼈대. D36 앱 수정 대기 · 신규 Google 로그인 및 계정 연결 진입 제거','Node/Fastify/pg·신규 앱 셸·기존 계정 식별자와 API 호환 유지','TC-F01-01 · Google 공급자를 켠 환경과 끈 환경에서 신규 로그인·연결 진입 미노출, 카카오 로그인과 기존 계정 호환 확인. 권한·동시 정원·응답 유실 확인'],
+      ['2 계정/모임/초대','F01~F05 + 최소 파일 처리 뼈대. D36 앱 진입 제거 구현·11월 28일 격리 검수 확인','Node/Fastify/pg·신규 앱 셸·기존 계정 식별자와 API 호환 유지','TC-F01-01 · Google 공급자 설정에 따른 신규 진입 미노출 확인. 실제 카카오 로그인과 staging은 미실행. 권한·동시 정원·응답 유실 확인'],
       ['3 일정/장소/계획','F06~F11 · F09 무료 한도 소진 시 외부 검색 중단','날짜 범위 일정·방문 15개·예정 시각·버전·카카오 무료 쿼터 및 유료 추가 사용 OFF 확인','날짜·방문 한도 경쟁, 검색 중단·초기화 후 재개와 좌표 없는 직접 등록 확인'],
       ['4 업로드/감상','F12~F16 + F20 + F26 공개 조건(Q30)','실제 위치 제거·비공개 review·transport·사진5/영상2 트리거·사진별/사람별 보기','위치 검증·적용되는 공개 조건 충족·한도 경쟁'],
       ['5 공통 선택/수정/삭제/저장','F17~F19','공개 완료 파일·동일 권한 predicate·UI16 선택 모드','원자 수정·파일별 삭제·휴대폰 저장 권한·공유 경로 없음'],
@@ -317,7 +323,7 @@ def build_tracking():
       ['NFR10','실연동','카카오/국내지도/파일서버/검사/문의','목업과빈문서/연락처로완료처리하지않음','미실행']]
     sheet(wb,'비기능검수',['ID','항목','조건','기대결과','결과'],nfr,[18,25,90,100,20])
     sheet(wb,'검수계획',['단계','목적','환경·준비','완료기준'],[
-      ['1 도메인단위','보관/일차/문자/권한','고정KSTclock·경계벡터','명세경계일치'],['2 API통합','트랜잭션/멱등/파일검증','staging DB·스토리지·검사대체/실연동','실패주입과재시도결과일치'],['3 경쟁','정원·역할·보관·원자수정','동시클라이언트·DB장벽','불변식유지'],['4 Android','권한·촬영·선택기·백그라운드','에뮬레이터+API31최저/보급형실기기','120개혼합·강제종료복구'],['5 운영','신고·이의·복구·정리/복원','운영별도계정·연락처·SLAclock','실제큐/감사/문의연결'],['6 수락','F01~29 전체·성능','버전/기기/파일/네트워크증거','중대미해결0·전항목결과기록']],[25,55,85,70])
+      ['1 도메인단위','보관/일차/문자/권한','고정KSTclock·경계벡터','명세경계일치'],['2 API통합','트랜잭션/멱등/파일검증','staging DB·스토리지·검사대체/실연동','실패주입과재시도결과일치'],['3 경쟁','정원·역할·보관·원자수정','동시클라이언트·DB장벽','불변식유지'],['4 Android','권한·촬영·선택기·백그라운드','에뮬레이터+API31최저/보급형실기기','120개혼합·강제종료복구'],['5 운영','신고·이의·복구·정리/복원','운영별도계정·연락처·SLAclock','실제큐/감사/문의연결'],['6 수락','F01~F30 전체·성능','버전/기기/파일/네트워크증거','중대미해결0·전항목결과기록']],[25,55,85,70])
     sheet(wb,'검증된데모범위',['구분','이번 확인','확인하지 않은 범위'],[['관찰','근거/APK PNG·XML·JSON·실행검토.docx 참조','실제인증·서버동기화·실지도·미디어검사·보관·실기기성능'],['설계검증','산출물구조·화면/기능/API참조·OpenAPI스키마·SVG시각검토','기능테스트결과를성공으로기입하지않음']],[25,100,100])
     ui_qa=[]
     for line in (ROOT/'UI/2026-10-30_UI_통합_설계.md').read_text().splitlines():
@@ -326,26 +332,26 @@ def build_tracking():
     sheet(wb,'UI통합검수',['ID','조건','기대 결과','실제 앱 검수'],ui_qa,[18,65,100,22])
     sheet(wb,'11월10일QA',['ID','요청','기능','화면','완료 기준','상태'],QA_ITEMS,[16,35,25,35,100,48])
     sheet(wb,'미설계화면처리',['ID','화면','처리','범위'],SCREEN_ITEMS,[16,35,35,100])
-    if device_cases:
-        device_name='11월27일 Android15'
-        functional=wb['기능검수']
-        tc_rows={item[0]:row for row,item in enumerate(qa_rows,2)}
-        sheet(wb,device_name,['근거 ID','시나리오','상태','검증 대상','실측·근거','관련 기능검수 TC'],
+    functional = wb['기능검수']
+    tc_rows = {item[0]: row for row, item in enumerate(qa_rows, 2)}
+    for device_name, cases in device_sheets.items():
+        sheet(wb, device_name, ['근거 ID','시나리오','상태','검증 대상','실측·근거','관련 기능검수 TC'],
             [[case['id'],case['scenario'],case['status'],case['target'],case['evidence'],', '.join(case['tc'])]
-             for case in device_cases],[14,43,24,29,110,42])
-        for tc,refs in evidence_by_tc.items():
-            cell=functional.cell(tc_rows[tc],11)
-            cell.hyperlink=Hyperlink(ref=cell.coordinate,location=f"'{device_name}'!A{refs[0][0]}")
-        for row,case in enumerate(device_cases,2):
+             for case in cases], [14,43,24,29,110,42])
+        for row, case in enumerate(cases, 2):
             if case['tc']:
-                cell=wb[device_name].cell(row,6)
-                cell.hyperlink=Hyperlink(ref=cell.coordinate,location=f"'기능검수'!A{tc_rows[case['tc'][0]]}")
+                cell = wb[device_name].cell(row, 6)
+                cell.hyperlink = Hyperlink(ref=cell.coordinate, location=f"'기능검수'!A{tc_rows[case['tc'][0]]}")
+    for tc, refs in evidence_by_tc.items():
+        device_name, first_row, _ = refs[0]
+        cell = functional.cell(tc_rows[tc], 11)
+        cell.hyperlink = Hyperlink(ref=cell.coordinate, location=f"'{device_name}'!A{first_row}")
     wb.save(ROOT/'06 검수 및 추적.xlsx')
     wb=Workbook();wb.remove(wb.active)
     sheet(wb,'읽기안내',['구분','내용','원천·갱신 규칙'],[
       ['현재 용도','현행 결정·확인 대기·과거 자료 차이를 함께 추적하는 파일. 이력 전용 파일이 아니다.','기능명세 v3.5 / 설계 v0.7 / '+DATE],
       ['프로토타입결정','D01~D35는 당시 변경, D36~D43은 현행 보완이다. 개별 Q의 승인 여부를 함께 확인한다.','design_model.V3_DECISIONS → 기능명세 0.2절'],
-      ['확인대기','Q1~Q20: 확인 전 적용값과 관련 기능. Q30~Q41: 11월 28일 회의 안건의 정책·출시 준비·검수 일정 연결. Q21: 구현 인계·검증 대기(정책 승인 대상 아님). Q22: 복귀/공백 요약 의도 확인. Q23: 장소 수정 계약, Q24: 정보 수정 진입, Q25: 사진 선택 방식/권한, Q26: 설정 구조, Q27: 기록 메뉴 위치, Q28: 촬영 확인 후 흐름, Q29: 장소 수정 라벨. Q15~Q18·Q23~Q29는 의존 검수 ID도 연결한다.','design_model.OPEN_QUESTIONS·QA_PENDING_DECISIONS → 기능명세 0.4절'],
+      ['확인대기','Q1~Q20: 확인 전 적용값과 관련 기능. Q30~Q41: 12월 1일 회의 안건의 정책·출시 준비·검수 일정 연결. Q21: 제품 자동 테스트 근거 확인·대상 환경 검수와 담당 인계 대기. Q22: 복귀/공백 요약 의도 확인. Q23: 장소 수정 계약, Q24: 정보 수정 진입, Q25: 사진 선택 방식/권한, Q26: 설정 구조, Q27: 기록 메뉴 위치, Q28: 촬영 확인 후 흐름, Q29: 장소 수정 라벨. Q15~Q18·Q23~Q29는 의존 검수 ID도 연결한다.','design_model.OPEN_QUESTIONS·QA_PENDING_DECISIONS → 기능명세 0.4절'],
       ['과거자료차이','v1~v2.x 등 이전 자료와 당시 반영값의 이력. 현재 정책으로 재사용하지 않는다.','현행 기능명세·프로토타입결정·확인대기가 우선'],
       ['확정 반영','확인 담당자의 결정·근거를 기능명세에 기록한 뒤 임시값과 검수 기대결과를 함께 갱신한다.','06 기능검수의 통과는 Q 확인·승인을 대신하지 않는다. Office 직접 수정만으로 확정하지 않는다.'],
     ],[25,100,90])
@@ -353,7 +359,7 @@ def build_tracking():
     question_rows=[]
     for qid,topic,temporary,features in OPEN_QUESTIONS:
         linked=', '.join(tc for tc,refs in QA_PENDING_DECISIONS.items() if qid in refs)
-        question_rows.append([qid,topic,temporary,features,linked or '06 기능검수의 관련 기능 참조',FOLLOW_UP_OWNERS[qid] if qid in FOLLOW_UP_OWNERS else 'PM·백엔드' if qid=='Q17' else 'PM·앱·서버·QA' if qid=='Q21' else 'UI 담당·PM' if qid in ['Q22','Q29'] else 'PM·관련 담당자','구현·검증 대기' if qid=='Q21' else '확인 대기','정책 승인 대상 아님·11번 설계 VB01~04 및 구현 조건' if qid=='Q21' else '11월 28일 회의 안건' if qid in FOLLOW_UP_OWNERS else '미확정·승인 근거 없음'])
+        question_rows.append([qid,topic,temporary,features,linked or '06 기능검수의 관련 기능 참조',FOLLOW_UP_OWNERS[qid] if qid in FOLLOW_UP_OWNERS else 'PM·백엔드' if qid=='Q17' else 'PM·앱·서버·QA' if qid=='Q21' else 'UI 담당·PM' if qid in ['Q22','Q29'] else 'PM·관련 담당자','인계·대상 환경 검수 대기' if qid=='Q21' else '확인 대기','정책 승인 대상 아님·11번 설계 VB01~04 및 구현 조건' if qid=='Q21' else '12월 1일 회의 안건' if qid in FOLLOW_UP_OWNERS else '미확정·승인 근거 없음'])
     sheet(wb,'확인대기',['ID','확인할 내용','임시 적용값 또는 구현 조건','관련기능','관련 검수','확인 담당','상태','확정일·근거'],question_rows,[12,70,90,25,55,24,20,40])
     current_decisions={d[0] for d in V3_DECISIONS}
     historical=[row for row in CONFLICTS if row[0] not in current_decisions]
@@ -459,6 +465,7 @@ def build_index():
     <li><a href="UI/05 화면 명세.xlsx">화면 명세 Excel</a> — 화면목록·구성요소·상태·전환·API·디자인토큰</li>
     <li><a href="UI/05 UI 설계.pdf">UI 열람용 PDF</a> · <a href="UI/화면데이터.json">화면 데이터 JSON</a> · SVG 원본은 각 갤러리 화면에서 엽니다.</li>
     <li><a href="UI/프로토타입 현행 결정 반영 요청.md">프로토타입 현행 결정 반영 요청</a> — UI 담당 수정 범위 및 완료 기준</li>
+    <li><a href="14 계정 호환과 장소 검색 운영 설계.md">계정 호환과 장소 검색 운영 설계</a> — 11월 29일 결정, 오류 계약, 마이그레이션 019와 운영 설정</li>
     </ul><h2>검수와 구현 결정</h2><ul>
     <li><a href="06 검수 및 추적.xlsx">검수 및 요구사항 추적 Excel</a> — 30개 기능·112개 기능 시나리오·10개 비기능 항목. staging 검수는 미실행이며 격리 Android 15 실행 결과는 별도 시트에 있습니다.</li>
     <li><a href="07 결정 및 자료 차이.xlsx">결정 및 자료 차이 Excel</a> — 이전 자료와 최신 명세의 충돌·기술 선택안·출시준비</li>

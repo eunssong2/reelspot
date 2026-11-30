@@ -50,6 +50,10 @@ def main():
     add('일차 상태 deleted 거부','ScheduleDay',{**day,'status':'deleted'},False)
     group_day={'scheduleId':U,'scheduleVersion':3,'scheduleTitle':'서울 여행','day':day,'expiresAt':None}
     add('모임 전체 날짜 탭 항목','GroupDay',group_day)
+    group={'id':U,'name':'모임','ownerUserId':U,'status':'active','activeCount':1,'capacity':15,'activityAt':T,'version':1}
+    warning={'scheduleId':U,'title':'일정','lastDate':'2027-01-31','urgency':'week','daysLeft':7}
+    add('보관 7일 전 알림','Group',{**group,'retentionWarnings':[warning]})
+    add('보관 5일 전 알림 거부','Group',{**group,'retentionWarnings':[{**warning,'daysLeft':5}]},False)
     add('활성 날짜 탭에 취소 날짜 거부','GroupDay',{**group_day,'day':{**day,'status':'cancelled'}},False)
     add('날짜 탭의 일정 식별자 누락 거부','GroupDay',{k:v for k,v in group_day.items() if k!='scheduleId'},False)
     add('날짜 탭의 일정 버전 0 거부','GroupDay',{**group_day,'scheduleVersion':0},False)

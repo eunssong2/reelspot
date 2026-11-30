@@ -1,8 +1,8 @@
 {
   "design_version": "0.7-design",
   "policy_snapshot": "기능명세서.md",
-  "sha256": "36021df499c0804826796a82460df48bfcbda6a02732dea65dd7bcbec959ff5c",
-  "bytes": 1487501,
+  "sha256": "cb1a8540051eae1384d63dfbd598b77f412be07dcc37a859f541b05d1c1a23f2",
+  "bytes": 1488074,
   "policy_version": "3.5",
   "policy_date": "2026-11-27",
   "scope": "F01~F29 및 추가 UI F30/P01~P12/D01~D43/Q1~Q41/6절 한도/7절 후속·연동 대기",

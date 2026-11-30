@@ -1,0 +1,3 @@
+Kakao stub HTTP 200 (a)
+Kakao stub HTTP 400 / code -10 (ab)
+Kakao stub HTTP 200 (abc)

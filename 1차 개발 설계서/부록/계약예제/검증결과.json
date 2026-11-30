@@ -1,6 +1,6 @@
 {
   "scope": "OpenAPI 3.1 JSON Schema 예제 검증. 서버의 권한·경쟁·파일 실제 전송 검수는 별도.",
-  "openapi_canonical_sha256": "1aaffee176d01074c18c625eb4422814de668d2261bb3c918a2e2d706dc4f07c",
+  "openapi_canonical_sha256": "4e06c71cb293fbf2be8f3e536a1ae56e8e6e4df68fec9b6f498fc32f07088f33",
   "passed": true,
   "checks": [
     {
@@ -263,6 +263,22 @@
       "expected_valid": true,
       "actual_valid": true,
       "validation_errors": []
+    },
+    {
+      "name": "보관 7일 전 알림",
+      "passed": true,
+      "expected_valid": true,
+      "actual_valid": true,
+      "validation_errors": []
+    },
+    {
+      "name": "보관 5일 전 알림 거부",
+      "passed": true,
+      "expected_valid": false,
+      "actual_valid": false,
+      "validation_errors": [
+        "5 is not one of [0, 1, 7]"
+      ]
     },
     {
       "name": "활성 날짜 탭에 취소 날짜 거부",

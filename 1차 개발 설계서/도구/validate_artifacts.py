@@ -130,7 +130,8 @@ def main():
     check('staging 미실행과 정책 결정 대기 구분',
           set(r[8].value for r in functional.values())=={'미실행','결정 대기'} and
           functional['TC-F26-01'][8].value=='결정 대기',qa_count)
-    evidence={r[0].value:r for r in list(w['11월27일 Android15'].rows)[1:]}
+    evidence={r[0].value:r for name in ('11월27일 Android15', '후속 Android15')
+              for r in list(w[name].rows)[1:]}
     check('제품 Android 근거와 기능검수 상호 참조',
           all(tc in functional and row[5].hyperlink and row[5].hyperlink.location and
               evidence_id in (functional[tc][10].value or '') and functional[tc][10].hyperlink and functional[tc][10].hyperlink.location
@@ -140,11 +141,18 @@ def main():
           {'Android 근거':len(evidence),'기능검수':len(functional)})
     login_followups=[row for row in w['보완개발순서'].values if row[1] and 'D36' in row[1]]
     check('D36 앱 수정과 Google 공급자별 검수 추적',
-          len(login_followups)==1 and '앱 수정 대기' in login_followups[0][1]
-          and all(text in login_followups[0][3] for text in ['TC-F01-01','켠 환경','끈 환경','기존 계정 호환'])
+          len(login_followups)==1 and '격리 검수 확인' in login_followups[0][1]
+          and all(text in login_followups[0][3] for text in ['TC-F01-01','Google 공급자','staging은 미실행'])
           and functional['TC-F01-01'][8].value=='미실행'
-          and all(text in evidence['A15-12'][4].value for text in ['격리 환경','설정이 없어','활성화하면']),
-          'D36·TC-F01-01·A15-12')
+          and all(text in evidence['A15-12'][4].value for text in ['11월 27일 격리 APK','미확인','A15-13'])
+          and 'A15-13' in functional['TC-F01-01'][10].value
+          and 'A15-16' in functional['TC-F09-07'][10].value
+          and 'D36 앱 수정 대기' not in evidence['A15-12'][4].value,
+          'D36·TC-F01-01·A15-12/13, F09·A15-16')
+    check('VB03·VB04 제품 검수의 완료 해제와 실행 상태',
+          all(t in functional['TC-F30-16'][5].value for t in ['완료 표시를 해제','자동 테스트'])
+          and functional['TC-F30-16'][8].value=='미실행'
+          and 'A15-17' in functional['TC-F30-16'][10].value, 'TC-F30-16·A15-17')
     requests=list(w['11월3일요청'].values)[1:]
     vlog=next(r for r in w['요구사항추적'].values if r[0]=='F30')
     check('C01~C13 현행 상태 및 F03/F30 추적',

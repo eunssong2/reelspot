@@ -18,6 +18,7 @@ GRANT SELECT,INSERT,UPDATE ON atp.users,atp.identities,atp.sessions,atp.operatio
  atp.recovery_requests,atp.account_notifications,atp.outbox_events,
  atp.cleanup_jobs,atp.export_jobs TO atp_api;
 GRANT SELECT ON atp.consent_documents,atp.assets TO atp_api;
+GRANT SELECT,UPDATE ON atp.kakao_place_search_quota TO atp_api;
 GRANT DELETE ON atp.identities,atp.personal_blocks TO atp_api;
 GRANT SELECT ON atp.users,atp.groups,atp.memberships,atp.visits TO atp_worker;
 GRANT SELECT,INSERT,UPDATE ON atp.schedules,atp.submissions,atp.upload_tasks,

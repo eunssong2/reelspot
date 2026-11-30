@@ -61,6 +61,10 @@ def check_review(root, check):
           and 'Q40' in notes('UI30') and '[ ] 삭제 결과를' not in rows('UI30')
           and '월 0원' in policy and '월 0원' in notes('UI10')
           and 'PROVIDER_QUOTA_EXCEEDED' in main_ops['placesSearch']['responses']['429']['description']
+          and '400/-10' in main_ops['placesSearch']['responses']['429']['description']
+          and 'PLACE_SEARCH_NOT_ENABLED' in main_ops['placesSearch']['responses']['503']['description']
+          and all('PROVIDER_SIGNUP_DISABLED' in main_ops[name]['responses']['403']['description'] for name in ('authExchange','identityLink'))
+          and main['components']['schemas']['Group']['properties']['retentionWarnings']['items']['properties']['daysLeft']['enum']==[0,1,7]
           and any(tc.startswith('TC-F09-') and '무료 한도 소진' in row and '직접 등록' in row for tc,row in cases.items()),
           '회의 Q37~Q41·F09·UI10·UI30·placesSearch 429')
     extension_ids=operations | {'vlogSources','visitGet','visitUpdate','inviteCurrent','coverStream','mediaGet','uploadTasksList','opsEvidence','opsRecoveryNotice'}

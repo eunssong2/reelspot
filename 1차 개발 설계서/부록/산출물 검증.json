@@ -43,7 +43,7 @@
     {
       "check": "패키지 내부 기능명세 SHA256",
       "passed": true,
-      "detail": "36021df499c0804826796a82460df48bfcbda6a02732dea65dd7bcbec959ff5c"
+      "detail": "cb1a8540051eae1384d63dfbd598b77f412be07dcc37a859f541b05d1c1a23f2"
     },
     {
       "check": "업무 결과 키 operationId 통일",
@@ -67,13 +67,13 @@
     {
       "check": "현재 OpenAPI 예제 검증 결과",
       "passed": true,
-      "detail": 79
+      "detail": 81
     },
     {
       "check": "현재 DDL의 실제 DB 검증 결과",
       "passed": true,
       "detail": {
-        "checks": 10,
+        "checks": 12,
         "database": "PostgreSQL 16.15 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit"
       }
     },
@@ -81,8 +81,8 @@
       "check": "컬럼 사전과 실제 DB 컬럼 일치",
       "passed": true,
       "detail": {
-        "tables": 29,
-        "columns": 298
+        "tables": 30,
+        "columns": 304
       }
     },
     {
@@ -95,7 +95,7 @@
           {
             "check": "build_design.py 독립 실행",
             "passed": true,
-            "output": ", \"UI36\", \"P18-2\", \"MY\", \"MY-name\", \"MY-LINK\", \"UI37\", \"ACCOUNT\", \"UI39\", \"VLOG-DATES\", \"VLOG-RESUME\", \"UI40\", \"UI41\", \"UI42\", \"UI43\", \"UI44\", \"UI45\", \"VLOG-EDIT\", \"VLOG-EDIT-ACCORDION\", \"VLOG-EDIT-TRANSITION\", \"VLOG-EDIT-CAPTION\", \"VLOG-EDIT-SPLIT\", \"UI46\", \"VLOG-COMPOSE\", \"UI47\", \"VLOG-PREVIEW\", \"UI48\", \"VLOG-NOT-CONNECTED\", \"UI49\", \"UI50\", \"UI51\", \"P03-1\", \"P05-1\", \"P05-2\", \"P06-1\", \"P06-2\", \"P07-1\", \"P07-2\", \"P07-3\", \"P08-1\", \"P08-2\", \"P14-1\", \"P14-2\", \"P15-1\", \"P15-2\", \"P16-1\", \"P16-2\", \"P17-3\", \"P11-1\", \"P11-2\", \"P13-1\", \"P13-2\", \"P13-3\", \"P19-1\", \"P19-2\", \"P19-3\", \"S0\"], \"pdf_intro_pages\": 3, \"pdf_pages\": 146, \"pptx_slides\": 153}\n{\"screens\": 49, \"operations\": 93, \"tables\": 29, \"functional_cases\": 178, \"native_ui_pptx\": \"/tmp/atp-design-standalone-hgn4iyvs/package/UI/05 UI 설계.pptx\"}\n",
+            "output": ", \"UI36\", \"P18-2\", \"MY\", \"MY-name\", \"MY-LINK\", \"UI37\", \"ACCOUNT\", \"UI39\", \"VLOG-DATES\", \"VLOG-RESUME\", \"UI40\", \"UI41\", \"UI42\", \"UI43\", \"UI44\", \"UI45\", \"VLOG-EDIT\", \"VLOG-EDIT-ACCORDION\", \"VLOG-EDIT-TRANSITION\", \"VLOG-EDIT-CAPTION\", \"VLOG-EDIT-SPLIT\", \"UI46\", \"VLOG-COMPOSE\", \"UI47\", \"VLOG-PREVIEW\", \"UI48\", \"VLOG-NOT-CONNECTED\", \"UI49\", \"UI50\", \"UI51\", \"P03-1\", \"P05-1\", \"P05-2\", \"P06-1\", \"P06-2\", \"P07-1\", \"P07-2\", \"P07-3\", \"P08-1\", \"P08-2\", \"P14-1\", \"P14-2\", \"P15-1\", \"P15-2\", \"P16-1\", \"P16-2\", \"P17-3\", \"P11-1\", \"P11-2\", \"P13-1\", \"P13-2\", \"P13-3\", \"P19-1\", \"P19-2\", \"P19-3\", \"S0\"], \"pdf_intro_pages\": 3, \"pdf_pages\": 146, \"pptx_slides\": 153}\n{\"screens\": 49, \"operations\": 93, \"tables\": 30, \"functional_cases\": 178, \"native_ui_pptx\": \"/tmp/atp-design-standalone-m2o3pqel/package/UI/05 UI 설계.pptx\"}\n",
             "error": ""
           },
           {
@@ -446,8 +446,8 @@
       "check": "Word 열기 02 데이터베이스 설계",
       "passed": true,
       "detail": {
-        "paragraphs": 161,
-        "tables": 31
+        "paragraphs": 166,
+        "tables": 32
       }
     },
     {
@@ -478,7 +478,7 @@
       "check": "Word 열기 13 브이로그 편집 기능 정리",
       "passed": true,
       "detail": {
-        "paragraphs": 68,
+        "paragraphs": 86,
         "tables": 2
       }
     },
@@ -539,7 +539,8 @@
         "UI통합검수",
         "11월10일QA",
         "미설계화면처리",
-        "11월27일 Android15"
+        "11월27일 Android15",
+        "후속 Android15"
       ]
     },
     {
@@ -596,14 +597,19 @@
       "check": "제품 Android 근거와 기능검수 상호 참조",
       "passed": true,
       "detail": {
-        "Android 근거": 12,
+        "Android 근거": 17,
         "기능검수": 178
       }
     },
     {
       "check": "D36 앱 수정과 Google 공급자별 검수 추적",
       "passed": true,
-      "detail": "D36·TC-F01-01·A15-12"
+      "detail": "D36·TC-F01-01·A15-12/13, F09·A15-16"
+    },
+    {
+      "check": "VB03·VB04 제품 검수의 완료 해제와 실행 상태",
+      "passed": true,
+      "detail": "TC-F30-16·A15-17"
     },
     {
       "check": "C01~C13 현행 상태 및 F03/F30 추적",
@@ -631,7 +637,7 @@
     {
       "check": "PDF 열기 13 브이로그 편집 기능 정리",
       "passed": true,
-      "detail": 4
+      "detail": 5
     },
     {
       "check": "PDF 열기 03 API 연동 설계",

@@ -1,0 +1,36 @@
+{
+  "android": {
+    "serial": "emulator-5554",
+    "release": "15",
+    "apiLevel": 35,
+    "package": "kr.atthatplace.app.docsqa",
+    "apkSha256": "4e6f83b24263444aa5f2ca50dfe396e43b129ebadbaba51a549169a5fe8a89b5"
+  },
+  "sourceManifest": "../2026-11-29_Android15/실행결과.json",
+  "frontendBaseCommit": "2b3aac2410775f6b3310058c70516563360ac8b2",
+  "backendBaseCommit": "622ee1708d16ed675b15c2f67c5e6fef4a38f962",
+  "matchedSourceFiles": {
+    "frontend": 127,
+    "backend": 66
+  },
+  "database": "atp_quota_review_device",
+  "cases": {
+    "VB03": {
+      "result": "확인",
+      "observed": "자른 장소에서 초안 재개. 자른 장소만 다시 완료하면 전체 구성으로 이동하고 다른 장소의 완료 표시가 유지됨."
+    },
+    "VB04": {
+      "result": "확인",
+      "observed": "글씨체를 전체 적용한 뒤 두 장소가 모두 미완료로 표시됨."
+    }
+  },
+  "screenshots": {
+    "vb-both-done.png": "7bc0c640fc7ee3ff9aff1dd39868010bd417a3ea6d3b8f7071b3c3524028fbbe",
+    "vb03-after.png": "e96a0ddceec09e14643f709404b4d3ab005468fe20e95e2c60f40348ebdfc415",
+    "vb03-before.png": "1c6a8f0e1e6c320bce62c18f5b53d629ab0c54d972f3d697553308ee3d84d4dd",
+    "vb03-crop.png": "86861a6bc9e26fb6913b259a65efe20d6bbc61537522a00a4789a437b61beec8",
+    "vb03-resume.png": "74353d6974374292b720ad0b795db50304892d54a63a1f1c1379debb2f8f3a5a",
+    "vb04-after.png": "bc322e06306659ff57bc735457f60c3434dc70c464a96c4c0067adee42b65e8a",
+    "vb04-apply-all.png": "ecf381a76f68496b78061bde992f337d07b90d987d44a23faa236333d37d3382"
+  }
+}

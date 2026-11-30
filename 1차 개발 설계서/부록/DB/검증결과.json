@@ -1,8 +1,8 @@
 {
   "scope": "초기 DDL·DB 제약·단일 정원 경쟁 검증. F01~F29 서버 구현 검수 아님. 데이터는 전용 임시 컨테이너에만 생성.",
-  "time": "2026-11-27T19:40:26.592836+09:00",
+  "time": "2026-11-29T19:56:16.438936+09:00",
   "database": "PostgreSQL 16.15 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit",
-  "ddl_sha256": "83bc3a1687a853fc15807a2e6398d04ad811a5ece1b79e727cfd317e1712f149",
+  "ddl_sha256": "fb2d156bea783f3829a1947a0e154cf15b42b236c15b9b4b48100f38c0d9d5da",
   "passed": true,
   "checks": [
     {
@@ -36,7 +36,15 @@
     {
       "check": "서버 역할 템플릿 적용",
       "passed": true,
-      "detail": "BEGIN\nDO\nREVOKE\nREVOKE\nGRANT\nGRANT\nGRANT\nGRANT\nGRANT\nGRANT\nGRANT\nGRANT\nGRANT\nGRANT\nGRANT\nCOMMIT\n"
+      "detail": "BEGIN\nDO\nREVOKE\nREVOKE\nGRANT\nGRANT\nGRANT\nGRANT\nGRANT\nGRANT\nGRANT\nGRANT\nGRANT\nGRANT\nGRANT\nGRANT\nCOMMIT\n"
+    },
+    {
+      "check": "외부 장소 검색 예산 초기 행",
+      "passed": true
+    },
+    {
+      "check": "외부 장소 검색 예산 중복 행·음수 집계 거부",
+      "passed": true
     },
     {
       "check": "API/운영 역할에 감사 수정·삭제 권한 없음",
@@ -51,8 +59,8 @@
       "check": "14명에서 동시2참여 → 성공1·거부1·최종15명",
       "passed": true,
       "detail": [
-        "ERROR:  CAPACITY_FULL\nCONTEXT:  PL/pgSQL function guard_membership_capacity() line 12 at RAISE\n",
-        ""
+        "",
+        "ERROR:  CAPACITY_FULL\nCONTEXT:  PL/pgSQL function guard_membership_capacity() line 12 at RAISE\n"
       ]
     }
   ]

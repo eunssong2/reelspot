@@ -40,6 +40,15 @@ t('cleanup_jobs',[ID,('target_type','text NOT NULL','정리대상 유형'),('tar
 t('operator_audit',[ID,('operator_id','text NOT NULL','별도 OIDC issuer/subject 식별'),fk('case_id','reports_and_cases',True),fk('recovery_request_id','recovery_requests',True),('target_type','text NOT NULL','대상 유형'),('target_id','uuid NOT NULL','대상 ID'),('action','text NOT NULL','조치'),('reason',"text NOT NULL CHECK(btrim(reason)<>'')",'운영 근거'),('before_state','jsonb NOT NULL','최소 이전 상태'),('after_state','jsonb NOT NULL','최소 이후 상태'),('occurred_at','timestamptz NOT NULL DEFAULT now()','서버 시각')],['CHECK(num_nonnulls(case_id,recovery_request_id)=1)'],['CREATE INDEX operator_audit_target_idx ON operator_audit(target_id,occurred_at)','CREATE INDEX operator_audit_actor_idx ON operator_audit(operator_id,occurred_at)'])
 t('export_jobs',[ID,fk('user_id','users'),('purpose',"text NOT NULL CHECK(purpose = 'save')",'휴대폰 저장만. share는 2026-10-20 회의로 폐지'),('state',state('preparing ready partial failed','preparing'),'준비 상태'),('targets','jsonb NOT NULL','1~120개 ID'),('results',"jsonb NOT NULL DEFAULT '[]'::jsonb",'파일별 결과. 동영상은 동영상 파일(sanitized_original/view), 포스터·썸네일 아님'),CREATED,('expires_at','timestamptz NOT NULL','준비결과24h, 실제 GET은 재권한검사')],indexes=['CREATE INDEX export_jobs_user_idx ON export_jobs(user_id,created_at DESC)'])
 
+t('kakao_place_search_quota',[
+    ('singleton','boolean PRIMARY KEY DEFAULT true CHECK (singleton)','공유 API 요청 예산을 담는 단일 행'),
+    ('day_start','date NOT NULL DEFAULT CURRENT_DATE','현재 집계 날짜(KST)'),
+    ('day_requests','integer NOT NULL DEFAULT 0 CHECK (day_requests >= 0)','해당 날짜에 예약한 외부 장소 검색 호출 수'),
+    ('month_start',"date NOT NULL DEFAULT date_trunc('month', CURRENT_DATE)::date",'현재 집계 월의 첫 날짜(KST)'),
+    ('month_requests','integer NOT NULL DEFAULT 0 CHECK (month_requests >= 0)','해당 월에 예약한 외부 장소 검색 호출 수'),
+    ('provider_blocked_at','timestamptz','외부 공급자가 한도 소진을 알려 API가 차단을 저장한 시각'),
+])
+
 t('vlog_jobs',[
     ID, fk('user_id','users'), fk('group_id','groups'), ('title','text NOT NULL','브이로그 제목'),
     ('timeline','jsonb NOT NULL','생성 당시 원본과 편집 타임라인'),
@@ -61,6 +70,7 @@ SELECT pg_advisory_xact_lock(74103102);
 CREATE SCHEMA atp;
 REVOKE ALL ON SCHEMA atp FROM PUBLIC;
 SET LOCAL search_path = atp, pg_catalog;
+SET LOCAL TIME ZONE 'Asia/Seoul';
 """
     body=[]
     for name,d in TABLES.items():
@@ -69,6 +79,7 @@ SET LOCAL search_path = atp, pg_catalog;
             comment=c[2].replace('삭제 뒤에도 유지','삭제 뒤에도 유지').replace('원본 직접 배포 금지','원본 직접 배포 금지').replace("'","''")
             body.append(f"COMMENT ON COLUMN {name}.{c[0]} IS '{comment}';")
         body+= [sql+';' for sql in d['indexes']]
+    body.append('INSERT INTO kakao_place_search_quota DEFAULT VALUES;')
     body.append('ALTER TABLE groups ADD CONSTRAINT groups_cover_asset_fk FOREIGN KEY(cover_asset_id) REFERENCES assets(id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED;')
     body.append('ALTER TABLE users ADD CONSTRAINT users_avatar_asset_fk FOREIGN KEY(avatar_asset_id) REFERENCES assets(id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED;')
     # 소유 그룹을 혼동하는 대표사진 FK는 교차 테이블 guard로 검증한다.

@@ -1,0 +1,2 @@
+GET /v1/places 200  a
+GET /v1/places 429  ab

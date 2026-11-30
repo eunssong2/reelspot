@@ -1,0 +1,1 @@
+QA mock Kakao place request

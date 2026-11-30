@@ -27,6 +27,12 @@ def run():
     invalid=sql("INSERT INTO atp.consent_documents(item_key,version,kind,title,required,content_ref,content_hash,effective_at) VALUES('privacy-invalid','1','notice','고지',true,'https://example.invalid/privacy','test',now());")
     results.append({'check':'고지 문서 필수 체크 DB 제약 거부','passed':invalid.returncode!=0 and 'check constraint' in invalid.stderr})
     record('서버 역할 템플릿 적용',sql((ROOT/'부록/DB/002_service_roles.sql').read_text()))
+    quota=sql("SELECT count(*)=1 AND bool_and(singleton AND day_requests=0 AND month_requests=0 AND provider_blocked_at IS NULL) FROM atp.kakao_place_search_quota;")
+    results.append({'check':'외부 장소 검색 예산 초기 행', 'passed':quota.returncode==0 and quota.stdout.strip()=='t'})
+    extra=sql('INSERT INTO atp.kakao_place_search_quota DEFAULT VALUES;')
+    negative=sql('UPDATE atp.kakao_place_search_quota SET day_requests=-1;')
+    results.append({'check':'외부 장소 검색 예산 중복 행·음수 집계 거부',
+                    'passed':extra.returncode!=0 and 'unique constraint' in extra.stderr and negative.returncode!=0 and 'check constraint' in negative.stderr})
     acl=sql("SELECT NOT has_table_privilege('atp_api','atp.operator_audit','UPDATE') AND NOT has_table_privilege('atp_ops','atp.operator_audit','DELETE');")
     results.append({'check':'API/운영 역할에 감사 수정·삭제 권한 없음','passed':acl.returncode==0 and acl.stdout.strip()=='t'})
     # Capacity race: 14 existing members, two distinct joiners. Exactly one wins.

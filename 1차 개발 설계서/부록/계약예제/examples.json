@@ -586,6 +586,54 @@
     }
   },
   {
+    "name": "보관 7일 전 알림",
+    "component": "Group",
+    "expected_valid": true,
+    "value": {
+      "id": "00000000-0000-0000-0000-000000000001",
+      "name": "모임",
+      "ownerUserId": "00000000-0000-0000-0000-000000000001",
+      "status": "active",
+      "activeCount": 1,
+      "capacity": 15,
+      "activityAt": "2026-10-17T15:00:00+09:00",
+      "version": 1,
+      "retentionWarnings": [
+        {
+          "scheduleId": "00000000-0000-0000-0000-000000000001",
+          "title": "일정",
+          "lastDate": "2027-01-31",
+          "urgency": "week",
+          "daysLeft": 7
+        }
+      ]
+    }
+  },
+  {
+    "name": "보관 5일 전 알림 거부",
+    "component": "Group",
+    "expected_valid": false,
+    "value": {
+      "id": "00000000-0000-0000-0000-000000000001",
+      "name": "모임",
+      "ownerUserId": "00000000-0000-0000-0000-000000000001",
+      "status": "active",
+      "activeCount": 1,
+      "capacity": 15,
+      "activityAt": "2026-10-17T15:00:00+09:00",
+      "version": 1,
+      "retentionWarnings": [
+        {
+          "scheduleId": "00000000-0000-0000-0000-000000000001",
+          "title": "일정",
+          "lastDate": "2027-01-31",
+          "urgency": "week",
+          "daysLeft": 5
+        }
+      ]
+    }
+  },
+  {
     "name": "활성 날짜 탭에 취소 날짜 거부",
     "component": "GroupDay",
     "expected_valid": false,

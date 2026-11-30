@@ -1,103 +1,103 @@
 [
   {
     "path": "00 설계서 안내.html",
-    "bytes": 8576,
-    "sha256": "6d47e0dc626f5bf3b9e13c52acdc2a8fcf267a57a23eeb0a9daa6de8894f168d"
+    "bytes": 8778,
+    "sha256": "3481542bcfb9918ea0c4e35441dd8fe8c410cb2aae686f3c31da10e19c99b584"
   },
   {
     "path": "01 시스템 설계.docx",
     "bytes": 163350,
-    "sha256": "e7620de234ffd897d224b2e57985928f2c910422ca949f508c6f90695b287b50"
+    "sha256": "9bc5686cfa50c1310e342c895e2683ee1eaee9d91da30526ef7e4807c53eb74a"
   },
   {
     "path": "01 시스템 설계.pdf",
     "bytes": 460317,
-    "sha256": "334e7706a2d7efbcdb95ae18d1fa781f0104a2ce973d957ec5edec4fd3e478fb"
+    "sha256": "729ef6cf3f26ec75ebe477e7b26c5d321b24f38189f336bc395d8fa39d1f5857"
   },
   {
     "path": "02 데이터베이스 설계.docx",
-    "bytes": 187748,
-    "sha256": "096041dd1ffede44918841c20b5dfca400ae9e7fd25b2b7f50ec8c0c9a71cc21"
+    "bytes": 188286,
+    "sha256": "85cd5fe0bfac15e60789d95b11a683ba4107f0427c09a91467a075bc6fea0d6a"
   },
   {
     "path": "02 데이터베이스 설계.pdf",
-    "bytes": 640218,
-    "sha256": "4cad33c6ab62b39f0b90ae2157b763e87c9e9985c1e7b25413584a6f020aa218"
+    "bytes": 647055,
+    "sha256": "d924bb9a9ab829fac1606581ca05686032c9d766177eb4d952fb08a9ff883f82"
   },
   {
     "path": "03 API 연동 설계.docx",
     "bytes": 49822,
-    "sha256": "1697b3d4bafafcdc77d6a8a9587046f34d56dd398b21f6125ce9d93ac3d453c4"
+    "sha256": "f7da75dd85bfe8f0213f498243a72c6b8c9a042f1d90bfbcbb7df9588f02b270"
   },
   {
     "path": "03 API 연동 설계.pdf",
     "bytes": 390897,
-    "sha256": "d969d65d941acb73ac62ba4b714531e58321ec156bce4b726fba2d6ce4b4c7cc"
+    "sha256": "7c200b22091ff258d11b54c5aa584b4bc74a82ef78389f7f41d2bf1cb96bd2dc"
   },
   {
     "path": "04 업무 흐름 상태 설계.docx",
-    "bytes": 46794,
-    "sha256": "5ad0fbd9d509f0149d8f2d82dba6a34dd290fd55e30d3e21a9552998d343d6df"
+    "bytes": 46909,
+    "sha256": "034dc30c5fd932c5cf56efef8f223749d470bb5684719a216869264414f817ab"
   },
   {
     "path": "04 업무 흐름 상태 설계.pdf",
-    "bytes": 396845,
-    "sha256": "0ea1649bc461edc2494d33eb9e5be54b872c3a5d19ff2a42a62f85c3b6d205bb"
+    "bytes": 397099,
+    "sha256": "decf1e6ab5c4ad1738c3ef6db91c8156edcf0a3801963673497221ee3de3db46"
   },
   {
     "path": "06 검수 및 추적.xlsx",
-    "bytes": 64250,
-    "sha256": "aa1bd4c53a6a46ca0f3ef9e84af90acdf77ec86d1b080e1ba8a264c80978f534"
+    "bytes": 66501,
+    "sha256": "a0db8e9409de1a0f834011e3384e1cf4aebf3c4da61964755a0ff15325eeef77"
   },
   {
     "path": "07 결정 및 자료 차이.xlsx",
-    "bytes": 34347,
-    "sha256": "1c82f0977a5316a1f2eb250c69292e4c8bdafa09982cb6ad58cf624302525678"
+    "bytes": 34382,
+    "sha256": "d26ada4a6414be665e4d08fb35399671499d42dff0e824f535083239e229cdfc"
   },
   {
     "path": "09 구현 계약 보완.docx",
-    "bytes": 51708,
-    "sha256": "6c6419adf6baa610f91cee82d6fc95fa2f2e152c1ebcfd187ecf6b207ca9e5f6"
+    "bytes": 51776,
+    "sha256": "1d90e63798c9706c7b2aab68a6fcb0bcde5a36856366db3999d7110c8dbc321e"
   },
   {
     "path": "09 구현 계약 보완.pdf",
-    "bytes": 464098,
-    "sha256": "f7b618a4f6966139ebaec5c47307f2d7036c679a436557fca0efd0b2546a798d"
+    "bytes": 464556,
+    "sha256": "25bd119f3d314e09b248e6a5dd99882aa011e14cef6024d75fa60e3ca4148a97"
   },
   {
     "path": "10 프로토타입 대조 보완.docx",
     "bytes": 42607,
-    "sha256": "5f5f02f410ae58f66f01cf64a80f2553a357e1333e03d2a147374be4b0c4a4db"
+    "sha256": "8d009f1831430812af6213967ef0222762ac088adbefa3c0905dd3c0002aa8e5"
   },
   {
     "path": "10 프로토타입 대조 보완.md",
-    "bytes": 9642,
-    "sha256": "23a9406768b37ce8a77bdd691d1c4e4055e827a0f7187cabf5a5637c9ef955f8"
+    "bytes": 9641,
+    "sha256": "97773af518303fa3efb0ce810707893dc9368adadef27247841f85ea4afbc44d"
   },
   {
     "path": "10 프로토타입 대조 보완.pdf",
-    "bytes": 312235,
-    "sha256": "014207a6a248e470d1fa1d3985ddb9ebce6f02475e4fd4dfe1a3514f302f6983"
+    "bytes": 312232,
+    "sha256": "95bf2afcc97b46805caf0e734bb669cbe1b0d32dc7d2bf0171f99ebdeaa24559"
   },
   {
     "path": "11 브이로그 제작 설계.docx",
-    "bytes": 40135,
-    "sha256": "23ddfa7b922c2506e28b2af438951c50e1ef861e3c12cc094056c4759ea115e7"
+    "bytes": 40304,
+    "sha256": "fef79913bc37b389142daf0b91ee45a4cc2413f79016912d9c007f2a55a218b8"
   },
   {
     "path": "11 브이로그 제작 설계.md",
-    "bytes": 5499,
-    "sha256": "359f7cce9e7f7c5cfbe6166f5a3c46ecadb8c0cb542eb4bd180966a56324af09"
+    "bytes": 5948,
+    "sha256": "e1d08bce02c2d8f84b7012a34b47428a1e134d742991ca298e11fa4908dcd35b"
   },
   {
     "path": "11 브이로그 제작 설계.pdf",
-    "bytes": 263004,
-    "sha256": "a69831f563cd5ecbaf814a49961ad5ea3f300e82ed3fe07876af40e80a5fdc33"
+    "bytes": 264950,
+    "sha256": "3d894c3f728edfd9cb041410934b8465849dd0c89b86e06e28245bfe09820dce"
   },
   {
     "path": "12 장소 수정과 QA 반영.docx",
     "bytes": 46176,
-    "sha256": "b94b5af39270c0dbf14bae2d0bb7cd3fb1ab30c54f5f0adf5a6a64b86f4ca800"
+    "sha256": "b0a58f39885f60f95aa712254edeaf40b852e7cc522380db75543efc19077c57"
   },
   {
     "path": "12 장소 수정과 QA 반영.md",
@@ -107,47 +107,52 @@
   {
     "path": "12 장소 수정과 QA 반영.pdf",
     "bytes": 376148,
-    "sha256": "4cafdb181dcb3789ede1be5db96c15481f4a077aff59f43bae43a2000daf7070"
+    "sha256": "5fd5acfce3aaeded69310a886604b0ca77084620408b1ecba5ad2cf2a40bb892"
   },
   {
     "path": "13 브이로그 편집 기능 정리.docx",
-    "bytes": 41749,
-    "sha256": "daa21aee7e4e8e1d741ba39b92e4765f48cfb6fa7d31bd5a70908e629bc5f5a3"
+    "bytes": 43090,
+    "sha256": "8ba74cce425fd12c9abd74ac118585e1c43b631dd821e831e4254046cf157a99"
   },
   {
     "path": "13 브이로그 편집 기능 정리.md",
-    "bytes": 8941,
-    "sha256": "018d90e5b87371d4bb0cf8e1615beaf27d674faa3da6317754d6802886f59c40"
+    "bytes": 12108,
+    "sha256": "90b92e2ce13bfbd65ea63514ab29eee288594fd25dc2a9fe9ad95888d0dd9f85"
   },
   {
     "path": "13 브이로그 편집 기능 정리.pdf",
-    "bytes": 343097,
-    "sha256": "edd3476a62d4d6a618be63436f58240ec7630e12b0cd304ddd556825516ce5a8"
+    "bytes": 369375,
+    "sha256": "e9cc4698b8ba942ebafa264cf0de66d70060591d87d44dc9a7d236dca73ad89d"
+  },
+  {
+    "path": "14 계정 호환과 장소 검색 운영 설계.md",
+    "bytes": 5360,
+    "sha256": "969663b304198d77f10846678ee9c945644c9be3b5ec6d7b7b53828a856cce12"
   },
   {
     "path": "README.md",
-    "bytes": 3830,
-    "sha256": "b31237cc152174935df1ab7640006a0e85012319ac313087856cf9e04189f4cd"
+    "bytes": 3932,
+    "sha256": "5d400748f92899ccf5e9daff4b958b47bfc533e4030e107c0b26dca152a1c379"
   },
   {
     "path": "UI/05 UI 설계.pdf",
-    "bytes": 15388937,
-    "sha256": "fac779c4cb46fcf78bc35f970c58eaddf237550194fb2ebdac4a460aa620e0a7"
+    "bytes": 15390009,
+    "sha256": "4fdc94fd9697ba1e048c2df235a476aa64292c0b61a370019199c9288f9711b9"
   },
   {
     "path": "UI/05 UI 설계.pptx",
-    "bytes": 13756136,
-    "sha256": "373442bcc4d6ece36bf147f8236728325fb50b0a290c8a6eb76e038e3593d393"
+    "bytes": 13756243,
+    "sha256": "c63d4485492d157556cd52ed90898c299709d5887bab15122d28e388e5ecd692"
   },
   {
     "path": "UI/05 UI 화면 갤러리.html",
-    "bytes": 196481,
-    "sha256": "093b9ab7d8ff4fdb4ed3d54149926c58197cfe5f3b5645abeeb83e54b74f0b86"
+    "bytes": 196688,
+    "sha256": "c83b2ed750acbcc2e13fbe0b7dddaa93c17bc611de4445a60eac076cef59932f"
   },
   {
     "path": "UI/05 화면 명세.xlsx",
-    "bytes": 114844,
-    "sha256": "16910b22e6c2907feeaa9f2663b28a6b61c677259676ef49f5fe0276412300e5"
+    "bytes": 115033,
+    "sha256": "1c30ec035fd14219adb062a6e9448d509439adf7c274947f561e5573ef22d4e8"
   },
   {
     "path": "UI/2026-10-30_UI_통합_검토결과.md",
@@ -1726,8 +1731,8 @@
   },
   {
     "path": "UI/프로토타입 현행 결정 반영 요청.md",
-    "bytes": 5392,
-    "sha256": "ffafa9883a9f25692962954c42cb1ec75f24002417567ac226af8bebcc249efa"
+    "bytes": 5390,
+    "sha256": "1c9a6ef7d095d99bbba6d0fbee3b12dfd6a0e24f5430301ee8c471ef9be27284"
   },
   {
     "path": "UI/화면 반영.json",
@@ -1736,8 +1741,8 @@
   },
   {
     "path": "UI/화면데이터.json",
-    "bytes": 124260,
-    "sha256": "d7bc97d94630d9423aacee7ac8af053755a3931192d053f6fbef1f797851d2eb"
+    "bytes": 124297,
+    "sha256": "5e84503dfca477156dda20c7ee2b31f47168aaae4f7696006ebc2db525a1e8c3"
   },
   {
     "path": "근거/08 APK 실행 검토.docx",
@@ -1747,7 +1752,7 @@
   {
     "path": "근거/08 APK 실행 검토.pdf",
     "bytes": 2934807,
-    "sha256": "ae658fb75f1b1b621481915f42a323b1da75f526ade09445a505e8a4eb5a6439"
+    "sha256": "e781e0a953cb1b9a06286591e767870edbb74b57767af566acaf17e9f6e1bc53"
   },
   {
     "path": "근거/APK/01-entry.json",
@@ -1986,8 +1991,8 @@
   },
   {
     "path": "기준/Android15 검수 현황.json",
-    "bytes": 4511,
-    "sha256": "e488a1db624e59509d7dc9782d7c3061e5da3fe5b2dbb2ceddc2222e4fc33da9"
+    "bytes": 4546,
+    "sha256": "76467715608f22ee385a26d6413cdc6ff06cad2de4e4ac091990a5d1efedfefe"
   },
   {
     "path": "기준/README.md",
@@ -1996,13 +2001,13 @@
   },
   {
     "path": "기준/기능명세서.md",
-    "bytes": 1487501,
-    "sha256": "36021df499c0804826796a82460df48bfcbda6a02732dea65dd7bcbec959ff5c"
+    "bytes": 1488074,
+    "sha256": "cb1a8540051eae1384d63dfbd598b77f412be07dcc37a859f541b05d1c1a23f2"
   },
   {
     "path": "기준/기준선.json",
     "bytes": 725,
-    "sha256": "2cfd7bd5f360b26691ab06d7d0965e547c3829470db7ae111b7d86e2648e10ed"
+    "sha256": "750a00f94a3a34b0bb1d36fb6ff3ca0df63802195b3c4c2e4b4e161ce8c1c7f2"
   },
   {
     "path": "기준/서버 확장 계약 622ee17.json",
@@ -2015,9 +2020,14 @@
     "sha256": "142b2fc42119c6afb826d7ee60c26cdf14cd89d440705356b4140d8f1e70ecb1"
   },
   {
+    "path": "기준/후속 Android15 검수 현황.json",
+    "bytes": 2269,
+    "sha256": "ea2ac361c1e3c4ea21e6e90bc3f73b94ae20bb46643afdf738cf8ff4f2552d88"
+  },
+  {
     "path": "도구/api_contract.py",
-    "bytes": 42144,
-    "sha256": "b08def4f2b402b65528df5ade7245c737d5c73d99f7694da42265d4f24ac320c"
+    "bytes": 43324,
+    "sha256": "14b813fcb49d474dc2d13de0d7589e07011add33993736174a6affe93af02df6"
   },
   {
     "path": "도구/apply_db_baseline.py",
@@ -2026,8 +2036,8 @@
   },
   {
     "path": "도구/build_design.py",
-    "bytes": 56900,
-    "sha256": "e34419281ce63bb81b2c9c88ba746fd20a19c2c3d026770821d6369ba9847397"
+    "bytes": 57439,
+    "sha256": "a0af47cd80b12675f920f54e66e8017ea02126d0454e046238d7fd0413c96547"
   },
   {
     "path": "도구/build_evidence.py",
@@ -2076,13 +2086,13 @@
   },
   {
     "path": "도구/data_model.py",
-    "bytes": 25268,
-    "sha256": "0cdc0d7f948ec393ebd360a7ee70cb57b8cf95ea0301977cc402dd32e11b22e5"
+    "bytes": 25688,
+    "sha256": "15e70592043397c1235d55a7e873ca42b1e374be1db18ae2ac0e232e834c028d"
   },
   {
     "path": "도구/design_model.py",
-    "bytes": 115156,
-    "sha256": "dca2adf3684ba43c9f07c9e4e59c6ec5a9676bdeda36120e8a3bc9324fe3c1ac"
+    "bytes": 115482,
+    "sha256": "0de13adf7f48e6668c1404b2f2460c49a73228c5b827f9979963d8db44233450"
   },
   {
     "path": "도구/diagram_sources.py",
@@ -2096,8 +2106,8 @@
   },
   {
     "path": "도구/physical_model.py",
-    "bytes": 25343,
-    "sha256": "dc0cc035691a97057daf80fad4b33176933491dc5b5538c977143b7d458f2026"
+    "bytes": 26212,
+    "sha256": "b546532e5b35eee5f2a06477b69103ee59ae1edf64eb654515ae61e7437852dc"
   },
   {
     "path": "도구/prototype_ui.py",
@@ -2121,8 +2131,8 @@
   },
   {
     "path": "도구/review_20261103.py",
-    "bytes": 9087,
-    "sha256": "f160e9d5ab8c8199d7a52eecf86c738a473dd606b4f9c7344b168005e64c9812"
+    "bytes": 9086,
+    "sha256": "4d6f6f254aeecdbb0633971ceae7f2b19a014ccb132ecc210c61b97a7a7bc8e2"
   },
   {
     "path": "도구/review_vlog_edit_feedback.py",
@@ -2136,8 +2146,8 @@
   },
   {
     "path": "도구/revision_content.py",
-    "bytes": 43977,
-    "sha256": "3e633615b3cfd420581033448136467f19e9e67c4e76056cb3dc07d5a055bad3"
+    "bytes": 44004,
+    "sha256": "0b0caaa470a8e55caed42eb7922255d2295c1aa3768c27b15c7f8f8d50482404"
   },
   {
     "path": "도구/schema_guards.sql",
@@ -2146,23 +2156,23 @@
   },
   {
     "path": "도구/validate_artifacts.py",
-    "bytes": 16335,
-    "sha256": "d59692cd34c2de1f82582158b0c6df72d9c4c7574525c2b1c6dc728574f2072a"
+    "bytes": 16909,
+    "sha256": "37e119205d8fef7e534a4768f53d16e54ab93b0d22f19bfc8185a315ef8fcab4"
   },
   {
     "path": "도구/validate_qa_revision.py",
-    "bytes": 5918,
-    "sha256": "b041a1169a925d986692d4932f0fc64aca9c6ec702f884a485fcb0ae9debc8d0"
+    "bytes": 6392,
+    "sha256": "e646fde47070bda747b82f825efa9f850395a08c2184d4d99749a02b2f856088"
   },
   {
     "path": "도구/verify_contracts.py",
-    "bytes": 13366,
-    "sha256": "d6d65a9128aea8d1dfc57b2c1128fa26e00f3d882ca9211791ff8571156f017f"
+    "bytes": 13786,
+    "sha256": "201e1cc34b2037c4ee3513ac79a794ad74b7187d6026d68dd0cf6fc325f18376"
   },
   {
     "path": "도구/verify_db.py",
-    "bytes": 5243,
-    "sha256": "f0d4d8d699f86d131afc9aacf7f884f34f6e29f63728892775333db57a55122f"
+    "bytes": 5943,
+    "sha256": "a448632f5fed9b09e0ba7667a18a1edc306813a13c5ef1269dd4e64cef369a58"
   },
   {
     "path": "도구/verify_standalone.py",
@@ -2171,8 +2181,8 @@
   },
   {
     "path": "도구/vlog_revision.py",
-    "bytes": 22449,
-    "sha256": "4d03f8ab162d68692eb421643125c70ad528669a324c22d75ed436c71aa10d85"
+    "bytes": 23312,
+    "sha256": "49d230687518a8c10051eb0514136cd04643de7630bb227ade3db77f171b89e8"
   },
   {
     "path": "도구/workflow_readable.py",
@@ -2186,13 +2196,13 @@
   },
   {
     "path": "부록/DB/001_initial.sql",
-    "bytes": 58620,
-    "sha256": "83bc3a1687a853fc15807a2e6398d04ad811a5ece1b79e727cfd317e1712f149"
+    "bytes": 59799,
+    "sha256": "fb2d156bea783f3829a1947a0e154cf15b42b236c15b9b4b48100f38c0d9d5da"
   },
   {
     "path": "부록/DB/002_service_roles.sql",
-    "bytes": 2284,
-    "sha256": "308199cee42bdced79c91406e02137223a5c2392e5a0f3b91c966d1ac469fd6e"
+    "bytes": 2348,
+    "sha256": "a53d59959fda6728ca578bfa03525febef67b05f2c247db1bf4697e7c20fd7e7"
   },
   {
     "path": "부록/DB/003_contract_checks.sql",
@@ -2201,18 +2211,18 @@
   },
   {
     "path": "부록/DB/검증결과.json",
-    "bytes": 2627,
-    "sha256": "9ce4d82a86406984de36e22aea70657e8daa86c96014e4e2c7e64801dd425149"
+    "bytes": 2838,
+    "sha256": "f8dcbc2d3b98a191fd1a35af8add79f0983a73a7c2a33f383770228119b9b082"
   },
   {
     "path": "부록/DB/실제 컬럼 사전.json",
-    "bytes": 47510,
-    "sha256": "e0a9afa403e9b74531325dc6be5fadcf29ec72e24f1774e13681c58cc6b68013"
+    "bytes": 48627,
+    "sha256": "c1aa219d48f852174e4c6b73a13d002e8535d5d3d004471c5580045aabaa8a42"
   },
   {
     "path": "부록/DB/컬럼 및 제약.xlsx",
-    "bytes": 23178,
-    "sha256": "8ddebe380100e4a77492cb006e88076f66d35e59216eb56e93aa0c4f45607936"
+    "bytes": 23638,
+    "sha256": "1678fae6717d50b9d44d5d7b88cfec437c2d18641ab0302cca51a5830e359d3b"
   },
   {
     "path": "부록/ERD.png",
@@ -2231,18 +2241,18 @@
   },
   {
     "path": "부록/openapi.json",
-    "bytes": 524615,
-    "sha256": "38f24bef602cbac7e196b443d923096a5438837b025fee4dffe23110b98da863"
+    "bytes": 527081,
+    "sha256": "85887aecc108e4254613a1dc70a7f04a92127a27cf6933d2c90b7e10a707a70e"
   },
   {
     "path": "부록/계약예제/examples.json",
-    "bytes": 58987,
-    "sha256": "8f96dcc35d685446d7ee8304969620b70f6abb3ab6a43d3b96623266a1b8e479"
+    "bytes": 60273,
+    "sha256": "0262768fd7abd09cd67c39126aa4018c29ffdf9aa71b82160059ff51baa2165b"
   },
   {
     "path": "부록/계약예제/검증결과.json",
-    "bytes": 32425,
-    "sha256": "1a2f57ac272ea6f9aba9842f939820acd620c3dd9fc60e17b9aeb236c6e42e86"
+    "bytes": 32803,
+    "sha256": "6395d2f6f7302ee5948653501deddf413049d6320ff416d9cce272ce446b0249"
   },
   {
     "path": "부록/계약예제/업로드.http",
@@ -2272,7 +2282,7 @@
   {
     "path": "부록/독립 패키지 검증.json",
     "bytes": 2025,
-    "sha256": "937724a6ac0a6214cb0f240e3bd64a590861b48f04594faa627afc03ebb49dad"
+    "sha256": "72fd69adf2709f7a11fe2046b39a991eb61bc483463fbd4d1bcd4a2d4ce75031"
   },
   {
     "path": "부록/브이로그서버계약_59aca32.json",
@@ -2281,13 +2291,13 @@
   },
   {
     "path": "부록/산출물 검증.json",
-    "bytes": 20306,
-    "sha256": "60e36b1ba4d067068980b7e56e544c70f0169bf8eb18dcf9d1b29f2d1de29130"
+    "bytes": 20498,
+    "sha256": "5417ebc0502b4edc7369f946e2ccc9cbf0bfc806f504a0ae4a113ddf11a20137"
   },
   {
     "path": "부록/설계서 표지 미리보기.png",
-    "bytes": 425729,
-    "sha256": "2fc4cae4bd94243cd3a6f7ab2822c050f28b5843d9eafbedfddb1f1ebade8a98"
+    "bytes": 435223,
+    "sha256": "3fac37a065536b98ea6c1b10e881cca23d10b8c12ed99c448a0b742f6454874c"
   },
   {
     "path": "부록/아키텍처.png",
@@ -2306,8 +2316,8 @@
   },
   {
     "path": "부록/열람용HTML/02 데이터베이스 설계.html",
-    "bytes": 64979,
-    "sha256": "d4673fe1fee30c1475918de82160f8afafcecabf64c29bb0efd91e120ca1fc81"
+    "bytes": 66557,
+    "sha256": "616b5c2291b13188c76ab74b34c4a4ff9ab4bbc9ade4c9a475765f8b01177404"
   },
   {
     "path": "부록/열람용HTML/03 API 연동 설계.html",
@@ -2316,8 +2326,8 @@
   },
   {
     "path": "부록/열람용HTML/04 업무 흐름 상태 설계.html",
-    "bytes": 24368,
-    "sha256": "52f89018356f36fa3306ebe217c95148ff4756609e08448902f6b89b63579e1c"
+    "bytes": 24771,
+    "sha256": "7031c41fb9ce05e082bbb1657833b99ab27d544ae033a2e7f8bfcf117c206f23"
   },
   {
     "path": "부록/열람용HTML/08 APK 실행 검토.html",
@@ -2326,18 +2336,18 @@
   },
   {
     "path": "부록/열람용HTML/09 구현 계약 보완.html",
-    "bytes": 34696,
-    "sha256": "28b8f9124af1bac1b6173acc174d23364c5ce70e9aecef60677f188617e7b569"
+    "bytes": 34856,
+    "sha256": "75a583175ee6cc4e6e22edb8c827b5a9809b204e5a4e3ca252cb58433047b829"
   },
   {
     "path": "부록/열람용HTML/10 프로토타입 대조 보완.html",
-    "bytes": 12617,
-    "sha256": "acf797a911921117f989d42ac470713b612fd3bcc1618f67e25eab28a316c1dc"
+    "bytes": 12616,
+    "sha256": "d54e899389c51bd103629eadc1f10ba740f02daf5c21138ac606c211164f6305"
   },
   {
     "path": "부록/열람용HTML/11 브이로그 제작 설계.html",
-    "bytes": 6707,
-    "sha256": "5eae92fff378f8e797496c4a1f57e73b2b38fa87d3cdbb9708ab49dc3d8b8e38"
+    "bytes": 7156,
+    "sha256": "29f45d800ecdcf40652d7563fc43f774d1d6c8a800062535fef7536028b072fb"
   },
   {
     "path": "부록/열람용HTML/12 장소 수정과 QA 반영.html",
@@ -2346,8 +2356,8 @@
   },
   {
     "path": "부록/열람용HTML/13 브이로그 편집 기능 정리.html",
-    "bytes": 10845,
-    "sha256": "4c0cbe5cbadc58323ad4cb26f9159bf8209f46f679b2bf575ea82869e4c8653a"
+    "bytes": 14202,
+    "sha256": "6faebfe73bec5cc79da6a93c3e546615085114a5eb0dcd749173d1b57fc06d21"
   },
   {
     "path": "참고 자료/지도_API_연동_설계안.md",
