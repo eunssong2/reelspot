@@ -64,12 +64,22 @@ test('closing provider login is silent and preserves pending invite', async () =
   await act(async () => { tree = create(<Login />); }); await press('카카오로 시작하기');
   expect(output()).not.toContain('cancelled'); expect(fixtures.storage.get('atp.pending-invite')).toBe('keep'); expect(router.replace).not.toHaveBeenCalled();
 });
-test('Google linking is available when configured and sends the returned credential with reauthentication', async () => {
-  fixtures.api.mockImplementation(async (p) => p === '/app-config' ? { providers: { google: true } } : { identities: [{ id: 'k', provider: 'kakao' }] });
-  auth.credential.mockResolvedValue({ credential: 'google-token' });
-  await act(async () => { tree = create(<Identities />); }); await press('Google 계정 연결');
-  expect(auth.credential).toHaveBeenCalledWith('google', true);
-  expect(fixtures.api).toHaveBeenCalledWith('/me/identities', { provider: 'google', credential: 'google-token', reauthProof: 'proof' });
+test.each([true, false])('Google configuration %s adds neither sign-in nor new linking', async (google) => {
+  fixtures.api.mockImplementation(async (p) => p === '/app-config' ? { providers: { kakao: true, google } } : { documents: [], identities: [{ id: 'k', provider: 'kakao' }] });
+  await act(async () => { tree = create(<Login />); });
+  expect(output()).toContain('카카오로 시작하기');
+  expect(output()).not.toContain('Google');
+  await act(async () => { tree.unmount(); tree = create(<Identities />); });
+  expect(output()).not.toContain('Google');
+});
+test('an existing Google identity is shown and can add Kakao after reauthentication', async () => {
+  fixtures.api.mockImplementation(async (p) => p === '/app-config' ? { providers: { kakao: true, google: true } } : { identities: [{ id: 'g', provider: 'google' }] });
+  auth.credential.mockResolvedValue({ credential: 'kakao-token' });
+  await act(async () => { tree = create(<Identities />); });
+  expect(output()).toContain('Google');
+  await press('카카오 계정 연결');
+  expect(auth.credential).toHaveBeenCalledWith('kakao', true);
+  expect(fixtures.api).toHaveBeenCalledWith('/me/identities', { provider: 'kakao', credential: 'kakao-token', reauthProof: 'proof' });
 });
 
 import { ApiError, NetworkError } from '../../src/lib/api-errors';

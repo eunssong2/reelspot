@@ -12,11 +12,10 @@ import { api, documentUrl, setSession } from '../lib/api';
 import { Screen, Field, Button, P, colors, useAction } from '../components/ui';
 WebBrowser.maybeCompleteAuthSession();
 export default function Login() {
-  const [signing, setSigning] = useState<'kakao' | 'google' | null>(null),
+  const [signing, setSigning] = useState(false),
     [dev, setDev] = useState(false),
     [name, setName] = useState('demo'),
     [kakao, setKakao] = useState(false),
-    [google, setGoogle] = useState(false),
     [docs, setDocs] = useState<any[]>([]),
     [pending, setPending] = useState(false);
   const a = useAction();
@@ -24,14 +23,13 @@ export default function Login() {
     const config = await api('/app-config');
     setDev(__DEV__ && config.authMode === 'development');
     setKakao(config.providers?.kakao === true);
-    setGoogle(config.providers?.google === true);
     setPending(!!(await AsyncStorage.getItem('atp.pending-invite')));
     setDocs((await api('/consent-documents')).documents);
   }
   useInitialize(() => {
     void a.run(load);
   }, []);
-  async function login(development = false, provider: 'kakao' | 'google' = 'kakao') {
+  async function login(development = false) {
     await a.run(async () => {
       let r;
       if (development && __DEV__) {
@@ -44,14 +42,14 @@ export default function Login() {
         await SecureStore.setItemAsync('atp.dev-credential', credential);
         await setSession(r.session);
       } else {
-        setSigning(provider);
-        try { r = await signInWithProvider(provider); }
+        setSigning(true);
+        try { r = await signInWithProvider('kakao'); }
         catch (error) {
           if (error instanceof LoginCancelled) return;
-          const failure = loginFailure(error, provider);
+          const failure = loginFailure(error, 'kakao');
           if (!failure) return;
           throw failure;
-        } finally { setSigning(null); }
+        } finally { setSigning(false); }
       }
       const target = r.onboardingRequired
         ? '/onboarding'
@@ -72,15 +70,8 @@ export default function Login() {
       footer={
         <>
           <Button tone="kakao" disabled={a.busy || !kakao} onPress={() => login()}>
-            {signing === 'kakao' ? <ActivityIndicator accessibilityLabel="카카오 로그인 중" /> : '💬　카카오로 시작하기'}
+            {signing ? <ActivityIndicator accessibilityLabel="카카오 로그인 중" /> : '💬　카카오로 시작하기'}
           </Button>
-          {(
-            <Button tone="outline" style={{ borderColor: colors.line }} disabled={a.busy || !google} onPress={() => login(false, 'google')}>
-              <Text style={{ color: '#4285F4', fontWeight: '800' }}>G</Text>
-              {signing === 'google' ? <ActivityIndicator accessibilityLabel="Google 로그인 중" /> : <Text style={{ color: colors.ink }}>　Google로 시작하기</Text>}
-            </Button>
-          )}
-          {!google && !a.busy && <P>Google 로그인을 준비하고 있어요.</P>}
           {!kakao && !a.busy && <P>카카오 로그인 연결을 확인해 주세요.</P>}
           <View
             style={{

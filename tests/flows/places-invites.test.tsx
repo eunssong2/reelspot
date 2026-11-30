@@ -5,6 +5,7 @@ import { fixtures } from './setup';
 import { setParams } from './router';
 import Places from '../../src/app/places';
 import Invites from '../../src/app/group/invites';
+import { ApiError } from '../../src/lib/api-errors';
 const clipboard = vi.hoisted(() => ({ write: vi.fn() }));
 vi.mock('expo-clipboard', () => ({ setStringAsync: clipboard.write }));
 vi.mock('expo-location', () => ({}));
@@ -46,6 +47,32 @@ test('a late failed search cannot replace a newer successful result with an erro
   await act(async()=>rejectOld(new Error('old failure')));
   expect(tree.root.findByType('map').props.places[0].id).toBe('new');
   expect(tree.root.findAllByType('error')).toHaveLength(0);
+});
+test('free quota exhaustion pauses automatic calls, keeps direct registration and allows an explicit recovery check', async () => {
+  vi.useFakeTimers();
+  setParams({ id: 's', groupId: 'g', startDate: '2026-11-06', endDate: '2026-11-06' });
+  let searches = 0;
+  fixtures.api.mockImplementation(async (path) => {
+    if (path.startsWith('/places?')) {
+      if (++searches === 1) throw new ApiError('PROVIDER_QUOTA_EXCEEDED', undefined, undefined, 429);
+      return { places: [{ id: 'p', name: '복구한 장소', lat: 37.5, lng: 127 }], page: 1, isEnd: true };
+    }
+    return { schedule: { status: 'active' }, days: [{ date: '2026-11-06', status: 'active' }], plan: [] };
+  });
+  await act(async () => { tree = create(<Places />); });
+  const enter = (value: string) => act(async () => tree.root.findByType('input').props.onChangeText(value));
+  await enter('서');
+  await act(async () => vi.advanceTimersByTimeAsync(350));
+  expect(JSON.stringify(tree.toJSON())).toContain('무료 한도에 도달');
+  expect(button('직접 등록')).toBeTruthy();
+  expect(tree.root.findByType('map').props.showUnavailableNotice).toBe(false);
+  await enter('서울');
+  await act(async () => vi.advanceTimersByTimeAsync(700));
+  expect(searches).toBe(1);
+  await act(async () => button('검색 가능 여부 확인').props.onPress());
+  expect(searches).toBe(2);
+  expect(JSON.stringify(tree.toJSON())).toContain('복구한 장소');
+  expect(tree.root.findByType('map').props.showUnavailableNotice).toBe(true);
 });
 test('place registration keeps the selected day; map selection highlights before explicit addition', async () => {
   setParams({ id: 's', groupId: 'g', startDate: '2026-11-06', endDate: '2026-11-07', visitDate: '2026-11-07' });

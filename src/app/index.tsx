@@ -153,34 +153,35 @@ export default function Home() {
                   </Text>
                 </View>
                 <Text numberOfLines={1} style={{ fontSize: 13, color: colors.muted, marginTop: 6 }}>
-                  {g.activeCount === 1 ? '혼자서도 기록할 수 있어요' : `${g.activeCount}명이 함께 기록하고 있어요`}
+                  {g.activeCount === 1 ? '1명 · 혼자서도 기록할 수 있어요' : `${g.activeCount}명이 함께 기록하고 있어요`}
                 </Text>
               </View>
               <Text style={{ fontSize: 22, color: colors.muted }}>›</Text>
             </View>
-            {g.retentionWarnings?.map((w: any) => (
-              <View
-                key={w.scheduleId}
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  backgroundColor: colors.sage,
-                  borderRadius: 14,
-                  paddingLeft: 12,
-                  marginTop: 12,
-                }}
-              >
-                <Text style={{ flex: 1, fontSize: 12, fontWeight: '700', color: '#E5534B' }}>
-                  ⏱ {noticeForDaysLeft(w.daysLeft ?? daysUntil(w.lastDate, todayInSeoul())) || '보관 안내 · 만료 7일 전 기록이 있어요'}
-                </Text>
-                <TextButton
-                  color="#E5534B"
-                  onPress={() => router.push(`/schedule/${w.scheduleId}`)}
+            {g.retentionWarnings?.map((w: any) => {
+              const notice = noticeForDaysLeft(w.daysLeft ?? daysUntil(w.lastDate, todayInSeoul()));
+              if (!notice) return null;
+              return (
+                <View
+                  key={w.scheduleId}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    backgroundColor: colors.sage,
+                    borderRadius: 14,
+                    paddingLeft: 12,
+                    marginTop: 12,
+                  }}
                 >
-                  확인
-                </TextButton>
-              </View>
-            ))}
+                  <Text style={{ flex: 1, fontSize: 12, fontWeight: '700', color: '#E5534B' }}>
+                    ⏱ {notice}
+                  </Text>
+                  <TextButton color="#E5534B" onPress={() => router.push(`/schedule/${w.scheduleId}`)}>
+                    확인
+                  </TextButton>
+                </View>
+              );
+            })}
             {/* After expiry the card only states that records expired, and until when (30 days). */}
             {g.retentionExpired?.map((w: any) => (
               <View key={w.scheduleId} style={{ backgroundColor: 'white', borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10, marginTop: 12 }}>

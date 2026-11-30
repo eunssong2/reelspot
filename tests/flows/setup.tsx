@@ -7,12 +7,12 @@ import { setFocused, setParams, router, removal } from './router';
 export const fixtures = {
   userId: 'user', api: vi.fn(), sessionChange: vi.fn(), storage: new Map<string, string>(), camera: vi.fn(), album: vi.fn(), queue: vi.fn(), source: vi.fn(), counter: 0,
 };
-vi.mock('../../src/lib/api', () => ({
+vi.mock('../../src/lib/api', async () => ({
   API: 'https://example.invalid', currentSession: () => ({ userId: fixtures.userId, accessToken: 'test' }),
   api: fixtures.api, getGroup: (id: string) => fixtures.api(`/groups/${id}`), awaitOperation: async (v: any) => v,
   setSession: fixtures.sessionChange, documentUrl: (url: string) => url,
   coverSource: () => ({ uri: 'test-cover' }),
-  ApiError: class extends Error { constructor(public code: string) { super(code); } },
+  ApiError: (await import('../../src/lib/api-errors')).ApiError,
 }));
 vi.mock('@react-native-async-storage/async-storage', () => ({ default: {
   getItem: async (key: string) => fixtures.storage.get(key) ?? null,

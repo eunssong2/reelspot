@@ -10,6 +10,7 @@ export function PlaceMap({
   selectedId,
   pin,
   fitKey,
+  showUnavailableNotice = true,
   onSelect,
   onRegion,
   onPin,
@@ -20,6 +21,7 @@ export function PlaceMap({
   pin?: { lat: number; lng: number } | null;
   /** Changing this zooms the map to show every place (new search results). */
   fitKey?: number;
+  showUnavailableNotice?: boolean;
   onSelect: (id: string) => void;
   onRegion: (value: { lat: number; lng: number; bounds: string }) => void;
   onPin?: (p: { lat: number; lng: number }) => void;
@@ -32,12 +34,17 @@ export function PlaceMap({
   const origin = Constants.expoConfig?.extra?.kakaoWebOrigin || 'https://sphan0325.ddns.net';
   const source = useMemo(() => ({ html: kakaoMapHtml(key ?? ''), baseUrl: origin }), [key, origin]);
   useEffect(() => {
+    if (!key || ready || failed) return;
+    const timeout = setTimeout(() => setFailed(true), 15_000);
+    return () => clearTimeout(timeout);
+  }, [key, ready, failed, generation]);
+  useEffect(() => {
     if (ready)
       ref.current?.injectJavaScript(
         `window.updateMap && window.updateMap(${scriptJson({ center, places: places.filter((p) => p.lat != null && p.lng != null).map((p) => ({ id: p.id, name: p.name, lat: Number(p.lat), lng: Number(p.lng) })), selectedId, pin, fitKey })});true;`,
       );
   }, [ready, center, places, selectedId, pin, fitKey]);
-  if (!key) return <P>지도 연결을 준비하고 있어요. 목록 검색이나 직접 등록을 이용해 주세요.</P>;
+  if (!key) return showUnavailableNotice ? <P>지도 연결을 준비하고 있어요. 목록 검색이나 직접 등록을 이용해 주세요.</P> : null;
   return (
     <View>
       <View

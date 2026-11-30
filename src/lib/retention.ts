@@ -13,11 +13,11 @@ export const retentionPassed = (end: string, today: string) => !!end && retentio
 /** Days from `today` to the last retention day: 0 is the last day, negative is expired. */
 export const daysUntil = (lastDate: string, today: string) =>
   Math.round((Date.parse(lastDate) - Date.parse(today)) / 86400000);
-/** In-app retention notice for the week before expiry (F21). Empty outside that week. */
+/** F21 shows notices seven days before expiry, the day before, and on the last day. */
 export const retentionNotice = (lastDate: string, today: string) => noticeForDaysLeft(daysUntil(lastDate, today));
 export function noticeForDaysLeft(left: number) {
-  if (left < 0 || left > 7) return '';
   if (left === 0) return '오늘 보관이 끝나는 기록이 있어요';
   if (left === 1) return '내일 보관이 끝나는 기록이 있어요';
-  return '보관 안내 · 만료 7일 전 기록이 있어요';
+  if (left === 7) return '보관 안내 · 만료 7일 전 기록이 있어요';
+  return '';
 }

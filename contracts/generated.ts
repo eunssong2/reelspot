@@ -15,7 +15,7 @@ export interface paths {
         put?: never;
         /**
          * provider:kakao|google, credential, nonce, loginAttemptId → session, user, onboardingRequired
-         * @description 권한: public. 도메인 오류: AUTH_CANCELLED AUTH_INVALID PROVIDER_UNAVAILABLE. 요청/응답의 실제 처리 규칙은 03 API 연동 설계.docx와 04 업무 흐름 상태 설계.docx를 함께 적용한다.
+         * @description 권한: public. 도메인 오류: AUTH_CANCELLED AUTH_INVALID PROVIDER_UNAVAILABLE. 요청/응답의 실제 처리 규칙은 03 API 연동 설계.docx와 04 업무 흐름 상태 설계.docx를 함께 적용한다. D36: 신규 가입과 연결은 카카오만 지원한다. 기존 Google 연결의 API 호환은 유지한다.
          */
         post: operations["authExchange"];
         delete?: never;
@@ -147,7 +147,7 @@ export interface paths {
         put?: never;
         /**
          * provider, credential, reauthProof → identities
-         * @description 권한: self-recent-auth. 도메인 오류: IDENTITY_IN_USE REAUTH_REQUIRED. 요청/응답의 실제 처리 규칙은 03 API 연동 설계.docx와 04 업무 흐름 상태 설계.docx를 함께 적용한다.
+         * @description 권한: self-recent-auth. 도메인 오류: IDENTITY_IN_USE REAUTH_REQUIRED. 요청/응답의 실제 처리 규칙은 03 API 연동 설계.docx와 04 업무 흐름 상태 설계.docx를 함께 적용한다. D36: 신규 가입과 연결은 카카오만 지원한다. 기존 Google 연결의 API 호환은 유지한다.
          */
         post: operations["identityLink"];
         delete?: never;
@@ -433,7 +433,7 @@ export interface paths {
         };
         /**
          * groupId, query?, category, bounds?, sort, center?, page? → places[<=15], provider:kakao, region:서울특별시, excludedOutsideSeoul, page, isEnd, searchContext{radiusMeters:2000|null}
-         * @description 권한: member-context. 도메인 오류: PROVIDER_UNAVAILABLE VALIDATION_ERROR. 요청/응답의 실제 처리 규칙은 03 API 연동 설계.docx와 04 업무 흐름 상태 설계.docx를 함께 적용한다.
+         * @description 권한: member-context. 도메인 오류: PROVIDER_UNAVAILABLE VALIDATION_ERROR. 요청/응답의 실제 처리 규칙은 03 API 연동 설계.docx와 04 업무 흐름 상태 설계.docx를 함께 적용한다. F09: 무료 쿼터와 유료 사용 OFF를 확인한 환경에서만 외부 검색을 제공한다. 무료 한도 소진 시 검색을 중단하며 직접 등록은 유지된다.
          */
         get: operations["placesSearch"];
         put?: never;
@@ -1832,8 +1832,11 @@ export interface components {
                 lastDate: string;
                 /** @enum {unknown} */
                 urgency: "week" | "last_day";
-                /** @description 보관 마지막 날까지 남은 날. 0=오늘이 마지막 날 */
-                daysLeft: number;
+                /**
+                 * @description 보관 마지막 날까지 남은 날. 0=오늘이 마지막 날
+                 * @enum {integer}
+                 */
+                daysLeft: 0 | 1 | 7;
             }[];
             /** @description 만료 뒤 30일 동안 카드에 표시할 만료 일정(F21) */
             retentionExpired?: {
@@ -2125,7 +2128,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description 권한/참여/차단/운영 제한 */
+            /** @description 권한/참여/차단/운영 제한 신규 Google 가입·연결은 PROVIDER_SIGNUP_DISABLED. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3153,7 +3156,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description 권한/참여/차단/운영 제한 */
+            /** @description 권한/참여/차단/운영 제한 신규 Google 가입·연결은 PROVIDER_SIGNUP_DISABLED. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -5094,7 +5097,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description 요청률 제한 */
+            /** @description 요청률 제한 서버 일·월 한도 또는 카카오 무료 한도(공급자 400/-10 또는 429)는 PROVIDER_QUOTA_EXCEEDED. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -5103,7 +5106,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description 공급자/서비스 일시 장애 */
+            /** @description 공급자/서비스 일시 장애 무료 운영을 확인하기 전에는 PLACE_SEARCH_NOT_ENABLED. */
             503: {
                 headers: {
                     [name: string]: unknown;

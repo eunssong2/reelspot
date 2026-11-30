@@ -53,7 +53,6 @@ export default function Places() {
     [collapsed, setCollapsed] = useState(false),
     [lat, setLat] = useState(''),
     [lng, setLng] = useState(''),
-    [category] = useState('all'),
     [chosen, setChosen] = useState<any>(null),
     [highlighted, setHighlighted] = useState<string>(),
     [excluded, setExcluded] = useState(0),
@@ -82,6 +81,9 @@ export default function Places() {
     // then and outside the edit lock. Retrying is the save button, which reads the current form.
     // Same input means the same request key, so a retry after a lost answer cannot duplicate.
     save = useAction({ inlineRetry: false });
+  const searchPaused = useRef(false);
+  const searchTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const [paused, setPaused] = useState(false);
   useInitialize(() => {
     void a.run(async () => {
       const detail = await api(`/schedules/${p.id}`);
@@ -148,7 +150,7 @@ export default function Places() {
     setIsEnd(true);
     setChosen(null);
     setHighlighted(undefined);
-    setProviderMessage('');
+    if (!searchPaused.current) setProviderMessage('');
   }
   function leaveSearch() {
     clearSearch();
@@ -164,18 +166,34 @@ export default function Places() {
     setManual(!manual);
   }
   const lastSearch = useRef('');
-  async function search(inArea = false, selectedCategory = category, searchText = query, nextPage = 1, searchSort = sort) {
-    if (nextPage === 1 && selectedCategory === 'all' && !searchText.trim()) return;
+  async function search({ inArea = false, searchText = query, nextPage = 1, searchSort = sort, explicit = false } = {}) {
+    if (!searchText.trim() || (searchPaused.current && !explicit)) return;
+    if (explicit) clearTimeout(searchTimer.current);
     const seq = ++sequence.current;
     await a.run(async () => {
       const parameters = nextPage > 1 ? lastSearch.current : new URLSearchParams({
-        groupId: p.groupId, query: inputText(searchText, '검색어', 100, selectedCategory === 'all'),
-        category: selectedCategory, sort: selectedCategory === 'all' ? searchSort : 'distance',
+        groupId: p.groupId, query: inputText(searchText, '검색어', 100),
+        category: 'all', sort: searchSort,
         center: `${center.lng},${center.lat}`, ...(inArea && bounds ? { bounds } : {}),
       }).toString();
-      const r = await api(`/places?${parameters}&page=${nextPage}`).catch(() => { if (sequence.current !== seq) return null; throw new Error('검색에 실패했어요. 잠시 후 다시 시도해 주세요.'); });
+      const r = await api(`/places?${parameters}&page=${nextPage}`).catch((error) => {
+        if (sequence.current !== seq) return null;
+        if (error instanceof ApiError && ['PROVIDER_QUOTA_EXCEEDED', 'PLACE_SEARCH_NOT_ENABLED'].includes(error.code)) {
+          searchPaused.current = true;
+          setPaused(true);
+          setProviderMessage(error.message);
+          setResults([]);
+          setChosen(null);
+          setIsEnd(true);
+          setSearched(true);
+          return null;
+        }
+        throw new Error('검색에 실패했어요. 잠시 후 다시 시도해 주세요.');
+      });
       if (!r) return;
       if (sequence.current === seq) {
+        searchPaused.current = false;
+        setPaused(false);
         lastSearch.current = parameters;
         setPage(r.page); setIsEnd(r.isEnd);
         setResults((previous) => nextPage === 1 ? r.places : [...new Map([...previous, ...r.places].map((x) => [x.id, x])).values()]);
@@ -192,8 +210,8 @@ export default function Places() {
   }
   useEffect(() => {
     if (!query.trim()) { sequence.current++; setResults([]); setSearched(false); setIsEnd(true); return; }
-    const timer = setTimeout(() => { void search(false, 'all', query); }, 350);
-    return () => { clearTimeout(timer); sequence.current++; };
+    searchTimer.current = setTimeout(() => { void search({ searchText: query }); }, 350);
+    return () => { clearTimeout(searchTimer.current); sequence.current++; };
   }, [query]);
   // Same place twice on one date is not allowed (screen 15); match by name and address.
   const alreadyOn = (place: any) =>
@@ -209,7 +227,7 @@ export default function Places() {
     await save.run(async () => {
       validDate(date);
       if (!dateAllowed) throw new Error('선택한 날짜에는 장소를 추가할 수 없어요. 날짜별 장소에서 다시 선택해 주세요.');
-      if (alreadyOn(manual ? { name, address } : chosen))
+      if (!manual && alreadyOn(chosen))
         throw new Error('같은 날짜에 이미 담은 장소예요. 다른 장소를 골라 주세요.');
       if (date < p.startDate || date > p.endDate)
         throw new Error('일정 기간 안의 방문 날짜를 선택해 주세요.');
@@ -398,14 +416,14 @@ export default function Places() {
             editable={!locked}
             onChangeText={(text) => { sequence.current++; setQuery(text); }}
             returnKeyType="search"
-            onSubmitEditing={() => search()}
+            onSubmitEditing={() => search({ explicit: true })}
           />
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
             <TextButton
-              onPress={() => search()}
-              disabled={locked || a.busy || (!query.trim() && category === 'all')}
+              onPress={() => search({ explicit: true })}
+              disabled={locked || a.busy || !query.trim()}
             >
-              검색
+              {paused ? '검색 가능 여부 확인' : '검색'}
             </TextButton>
             <TextButton color={colors.sub} disabled={locked} onPress={locate}>
               ⌖ 현재 위치
@@ -416,6 +434,7 @@ export default function Places() {
       {(!editing || !!original) && <PlaceMap
         center={center}
         places={manual ? [] : results}
+        showUnavailableNotice={manual || !paused}
         fitKey={fitKey}
         selectedId={chosen?.id ?? highlighted}
         pin={
@@ -458,8 +477,8 @@ export default function Places() {
             <Button
               small
               secondary
-              disabled={a.busy || (!query.trim() && category === 'all')}
-              onPress={() => search(true)}
+              disabled={a.busy || paused || !query.trim()}
+              onPress={() => search({ inArea: true })}
             >
               ↻ 이 지역 다시 검색
             </Button>
@@ -475,13 +494,15 @@ export default function Places() {
             <H>검색 위치 기준 {results.length}곳</H>
             <TextButton
               color={colors.sub}
-              onPress={() => { const next = sort === 'relevance' ? 'distance' : 'relevance'; setSort(next); void search(false, category, query, 1, next); }}
+              disabled={paused}
+              onPress={() => { const next = sort === 'relevance' ? 'distance' : 'relevance'; setSort(next); void search({ searchSort: next }); }}
             >
               {sort === 'relevance' ? '관련도순' : '거리순'} ↕
             </TextButton>
           </View>
           {/* Shown right under the count so an empty result is visible without scrolling. */}
           {!!providerMessage && <P>{providerMessage}</P>}
+          {paused && <TextButton onPress={toggleManual}>{editing ? '장소 정보로 돌아가기' : '직접 등록'}</TextButton>}
           {searched && !a.busy && !a.error && !providerMessage && !results.length && (
             <P>서울특별시 안의 검색 결과가 없어요{excluded > 0 ? ` (서울 밖 ${excluded}곳 제외)` : ''}</P>
           )}
@@ -524,7 +545,7 @@ export default function Places() {
           ))}
           {!searched && <P>한 글자부터 장소를 추천해 드려요</P>}
           </ScrollView>
-          {!isEnd && <Button secondary disabled={a.busy} onPress={() => search(false, category, query, page + 1)}>장소 더 보기</Button>}
+          {!isEnd && <Button secondary disabled={a.busy || paused} onPress={() => search({ nextPage: page + 1 })}>장소 더 보기</Button>}
           {searched && results.length > 0 && (
             <P>카카오맵 · 서울특별시 장소 검색 결과</P>
           )}

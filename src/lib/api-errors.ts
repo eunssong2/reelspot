@@ -43,11 +43,13 @@ export class ApiError extends Error {
           SERVICE_NOT_READY: '서비스 연결을 준비하고 있습니다. 잠시 후 다시 시도해 주세요.',
           KAKAO_NOT_CONFIGURED: '카카오 로그인 연결 설정이 필요합니다.',
           PROVIDER_NOT_CONFIGURED: '이 로그인 수단은 아직 연결되지 않았습니다.',
+          PROVIDER_SIGNUP_DISABLED: '새로운 로그인 수단은 카카오 계정만 사용할 수 있어요.',
           DOCUMENT_UNAVAILABLE: '가입 문서를 불러올 수 없습니다. 잠시 후 다시 확인해 주세요.',
           AUTH_INVALID: '로그인 인증에 실패했습니다. 다시 시작해 주세요.',
           AUTH_CANCELLED: '카카오 로그인을 취소했습니다.',
           PROVIDER_QUOTA_EXCEEDED:
             '장소 검색 무료 한도에 도달했습니다. 지금은 직접 등록을 이용해 주세요.',
+          PLACE_SEARCH_NOT_ENABLED: '장소 검색 연결을 준비하고 있어요. 지금은 직접 등록을 이용해 주세요.',
           PROVIDER_UNAVAILABLE:
             '외부 서비스에 연결할 수 없습니다. 잠시 후 다시 시도하거나 직접 등록해 주세요.',
           INVITE_INVALID: '유효하지 않은 초대입니다. 링크나 코드를 확인해 주세요.',

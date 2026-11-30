@@ -61,6 +61,7 @@ test('F21·F03: 보관 마지막 날과 7일 전·전날·당일 안내', () => 
   assert.equal(retentionNotice('2026-11-11', '2026-11-11'), '오늘 보관이 끝나는 기록이 있어요');
   assert.equal(retentionNotice('2026-11-12', '2026-11-11'), '내일 보관이 끝나는 기록이 있어요');
   assert.equal(retentionNotice('2026-11-18', '2026-11-11'), '보관 안내 · 만료 7일 전 기록이 있어요');
+  assert.equal(retentionNotice('2026-11-16', '2026-11-11'), '');
   assert.equal(retentionNotice('2026-11-19', '2026-11-11'), '');
   assert.equal(retentionNotice('2026-11-10', '2026-11-11'), '');
   assert.equal(noticeForDaysLeft(0), '오늘 보관이 끝나는 기록이 있어요');
