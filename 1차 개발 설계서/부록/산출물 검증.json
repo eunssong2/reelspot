@@ -43,7 +43,7 @@
     {
       "check": "패키지 내부 기능명세 SHA256",
       "passed": true,
-      "detail": "5c11b83863a939fc923622778be42c52fa7f76a21227d0750fe6a8bbd6fcb45c"
+      "detail": "e420e095f11c17f65e569134ad21bfc11c4b7bfc7e54b3dbb5749c44a27590b3"
     },
     {
       "check": "업무 결과 키 operationId 통일",
@@ -95,7 +95,7 @@
           {
             "check": "build_design.py 독립 실행",
             "passed": true,
-            "output": ", \"UI36\", \"P18-2\", \"MY\", \"MY-name\", \"MY-LINK\", \"UI37\", \"ACCOUNT\", \"UI39\", \"VLOG-DATES\", \"VLOG-RESUME\", \"UI40\", \"UI41\", \"UI42\", \"UI43\", \"UI44\", \"UI45\", \"VLOG-EDIT\", \"VLOG-EDIT-ACCORDION\", \"VLOG-EDIT-TRANSITION\", \"VLOG-EDIT-CAPTION\", \"VLOG-EDIT-SPLIT\", \"UI46\", \"VLOG-COMPOSE\", \"UI47\", \"VLOG-PREVIEW\", \"UI48\", \"VLOG-NOT-CONNECTED\", \"UI49\", \"UI50\", \"UI51\", \"P03-1\", \"P05-1\", \"P05-2\", \"P06-1\", \"P06-2\", \"P07-1\", \"P07-2\", \"P07-3\", \"P08-1\", \"P08-2\", \"P14-1\", \"P14-2\", \"P15-1\", \"P15-2\", \"P16-1\", \"P16-2\", \"P17-3\", \"P11-1\", \"P11-2\", \"P13-1\", \"P13-2\", \"P13-3\", \"P19-1\", \"P19-2\", \"P19-3\", \"S0\"], \"pdf_intro_pages\": 3, \"pdf_pages\": 146, \"pptx_slides\": 153}\n{\"screens\": 49, \"operations\": 97, \"tables\": 30, \"functional_cases\": 181, \"native_ui_pptx\": \"/tmp/atp-design-standalone-m0swc0ih/package/UI/05 UI 설계.pptx\"}\n",
+            "output": ", \"UI36\", \"P18-2\", \"MY\", \"MY-name\", \"MY-LINK\", \"UI37\", \"ACCOUNT\", \"UI39\", \"VLOG-DATES\", \"VLOG-RESUME\", \"UI40\", \"UI41\", \"UI42\", \"UI43\", \"UI44\", \"UI45\", \"VLOG-EDIT\", \"VLOG-EDIT-ACCORDION\", \"VLOG-EDIT-TRANSITION\", \"VLOG-EDIT-CAPTION\", \"VLOG-EDIT-SPLIT\", \"UI46\", \"VLOG-COMPOSE\", \"UI47\", \"VLOG-PREVIEW\", \"UI48\", \"VLOG-NOT-CONNECTED\", \"UI49\", \"UI50\", \"UI51\", \"P03-1\", \"P05-1\", \"P05-2\", \"P06-1\", \"P06-2\", \"P07-1\", \"P07-2\", \"P07-3\", \"P08-1\", \"P08-2\", \"P14-1\", \"P14-2\", \"P15-1\", \"P15-2\", \"P16-1\", \"P16-2\", \"P17-3\", \"P11-1\", \"P11-2\", \"P13-1\", \"P13-2\", \"P13-3\", \"P19-1\", \"P19-2\", \"P19-3\", \"S0\"], \"pdf_intro_pages\": 3, \"pdf_pages\": 146, \"pptx_slides\": 153}\n{\"screens\": 49, \"operations\": 97, \"tables\": 30, \"functional_cases\": 181, \"native_ui_pptx\": \"/tmp/atp-design-standalone-r4eh1xtc/package/UI/05 UI 설계.pptx\"}\n",
             "error": ""
           },
           {
