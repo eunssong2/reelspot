@@ -2,8 +2,10 @@ package expo.modules.atptransfer
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.content.ActivityNotFoundException
 import android.content.ContentValues
 import android.content.Context
+import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.net.Uri
 import android.net.ConnectivityManager
@@ -17,6 +19,7 @@ import android.util.Base64
 import androidx.core.app.NotificationCompat
 import androidx.work.*
 import expo.modules.kotlin.Promise
+import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import java.io.File
@@ -82,10 +85,33 @@ internal object Vault {
 class AtpTransferModule : Module() {
     override fun definition() = ModuleDefinition {
         Name("AtpTransfer")
+        AsyncFunction("shareTextToKakaoTalk") { message: String ->
+            val activity = appContext.currentActivity ?: return@AsyncFunction false
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, message)
+                setPackage("com.kakao.talk")
+            }
+            try {
+                activity.startActivity(intent)
+                true
+            } catch (_: ActivityNotFoundException) {
+                false
+            } catch (_: SecurityException) {
+                false
+            }
+        }.runOnQueue(Queues.MAIN)
         AsyncFunction("normalizeCapture") { uri: String, promise: Promise ->
             val context = appContext.reactContext!!
             Handler(Looper.getMainLooper()).post {
                 CaptureNormalizer.start(context, uri, promise)
+            }
+            Unit
+        }
+        AsyncFunction("trimVideo") { uri: String, startMs: Double, endMs: Double, promise: Promise ->
+            val context = appContext.reactContext!!
+            Handler(Looper.getMainLooper()).post {
+                CaptureNormalizer.start(context, uri, promise, startMs.toLong(), endMs.toLong())
             }
             Unit
         }

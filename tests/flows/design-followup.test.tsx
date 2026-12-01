@@ -5,6 +5,7 @@ import { fixtures } from './setup';
 import { Alert } from './native';
 import { removal, router, setParams } from './router';
 import DayEdit from '../../src/app/schedule/day';
+import ScheduleSummary from '../../src/app/schedule/summary';
 import Onboard from '../../src/app/onboarding';
 import EditRecords from '../../src/app/edit-records';
 import { ToastProvider } from '../../src/components/toast-provider';
@@ -25,6 +26,27 @@ function schedule(cancelled = false) {
     throw Error(path);
   });
 }
+
+test('schedule summary reads all visible media pages when the server omits per-date counts', async () => {
+  const date = '2026-11-06';
+  setParams({ id: 's' });
+  fixtures.api.mockImplementation(async (path: string) => {
+    if (path === '/groups/g') return { id: 'g', ownerUserId: 'other', activeCount: 2 };
+    if (path === '/schedules/s') return {
+      schedule: { id: 's', groupId: 'g', title: '일정', startDate: date, endDate: date, status: 'active' },
+      days: [{ date, status: 'active', dayNo: 1 }], plan: [{ date, visitCount: 2 }],
+    };
+    if (path === '/schedules/s/media?view=by_photo&order=asc') return {
+      items: [{ recordDate: date, kind: 'photo' }], nextCursor: 'next',
+    };
+    if (path === '/schedules/s/media?view=by_photo&order=asc&cursor=next') return {
+      items: [{ recordDate: date, kind: 'video' }], nextCursor: null,
+    };
+    throw Error(path);
+  });
+  await act(async () => { tree = create(<ScheduleSummary />); });
+  expect(text(tree.root)).toContain('장소 2곳 · 사진 1 · 동영상 1');
+});
 test('day edit confirms abandoning changes; successful save bypasses confirmation and toasts', async () => {
   schedule(); const alerts = vi.spyOn(Alert, 'alert');
   await act(async () => { tree = create(<ToastProvider><DayEdit /></ToastProvider>); });

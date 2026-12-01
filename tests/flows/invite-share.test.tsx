@@ -1,6 +1,8 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { Share } from './native';
-import { inviteShareMessage, shareGroupInvite } from '../../src/lib/invite-share';
+import { inviteShareMessage, shareGroupInvite, shareGroupInviteToKakaoTalk } from '../../src/lib/invite-share';
+const shareToKakaoTalk = vi.hoisted(() => vi.fn<(message: string) => Promise<boolean>>());
+vi.mock('../../modules/atp-transfer', () => ({ Transfer: { shareTextToKakaoTalk: shareToKakaoTalk } }));
 afterEach(() => vi.restoreAllMocks());
 const invite = { code: 'ABCDEFGH', link: 'https://example.invalid/invite', expiresAt: '2026-11-13T00:00:00Z' };
 test('both invite entry points use the F05 message with optional schedule and expiry', async () => {
@@ -17,4 +19,14 @@ test('share dismissal is silent and native share errors give the link-copy fallb
   await expect(shareGroupInvite({ name: '모임' }, invite)).resolves.toBeUndefined();
   share.mockRejectedValue(new Error('native'));
   await expect(shareGroupInvite({ name: '모임' }, invite)).rejects.toThrow('공유할 수 없어요. 링크 복사를 이용해 주세요');
+});
+
+test('KakaoTalk invite targets only KakaoTalk and offers link copy if it cannot open', async () => {
+  const group = { name: '모임' };
+  const systemShare = vi.spyOn(Share, 'share');
+  shareToKakaoTalk.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+  await expect(shareGroupInviteToKakaoTalk(group, invite)).resolves.toBeUndefined();
+  expect(shareToKakaoTalk).toHaveBeenCalledWith(inviteShareMessage(group, invite));
+  await expect(shareGroupInviteToKakaoTalk(group, invite)).rejects.toThrow('초대링크 복사');
+  expect(systemShare).not.toHaveBeenCalled();
 });

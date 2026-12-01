@@ -1,13 +1,17 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { backgroundOf, captionDefaults, colorOf, entrance, isOverlayVisible, labelDefaults, labelY, PLACE_LABEL_FADE_SEC, placeLabelHoldSec, titleStyleOf } from './appearance';
+import titleLayouts from './title-layouts.json';
 import { SafeImage } from './ui/SafeImage';
 import { useNaturalSize } from './imageSize';
+import { ClipVideo } from './ClipVideo';
+import { motionAt } from './motion';
 import { AppHeader } from './ui/AppHeader';
 import { ActionButton } from './ui/FormParts';
 import { ScreenFrame } from './ui/ScreenFrame';
 import { Toast } from './ui/Toast';
-import type { Rect } from './types';
+import type { Rect, Template } from './types';
 import { colors, GUTTER, radius } from './tokens';
 import { ASPECTS, aspectOf, filterOf, fontOf, type TimelineClip, type TimelineScene, type AspectId, type TransitionId } from './model';
 
@@ -132,19 +136,28 @@ interface CanvasProps {
   clipIndex?: number;
   /** 분할 장면에서 고른 칸(편집 화면). 테두리로 표시한다. */
   selectedCell?: number;
+  targetCell?: number;
+  onBeginCellDrag?: (index: number) => void;
   /** 분할 장면의 칸을 눌렀을 때(편집 화면) */
   onSelectCell?: (index: number) => void;
+  playing?: boolean;
 }
 
 /**
  * 한 칸(또는 이어 재생 장면)의 사진·동영상 커버를 화면 틀에 놓는다: 직접 자른 영역, 채우기/맞춤, 여백, 색감 효과.
  * 장면 미리보기와 편집 화면이 같은 그림을 쓴다.
  */
-export function ClipLayer({ clip, width, height }: { clip: TimelineClip; width: number; height: number }) {
+export function ClipLayer({ clip, width, height, localSec = 0, playing }: {
+  clip: TimelineClip; width: number; height: number; localSec?: number; playing?: boolean;
+}) {
   const f = clip.frame;
   const css = filterOf(clip.filter).css;
   const contain = f.fit === 'contain';
   const nat = useNaturalSize(f.crop ? clip.image : undefined);
+  const motion = motionAt(clip.motion, localSec / clip.seconds);
+  const video = playing !== undefined && clip.kind === 'video' && clip.videoSource
+    ? <ClipVideo key={clip.itemId} clip={clip} localSec={localSec} playing={playing} stretch={Boolean(f.crop && nat.known)} />
+    : null;
   let photo;
   if (f.crop && nat.known) {
     // 자른 영역(rw×rh 화소)이 틀에 채우기/맞춤으로 들어가도록 사진 전체를 키우고 영역 중심을 틀 가운데에 둔다.
@@ -156,10 +169,14 @@ export function ClipLayer({ clip, width, height }: { clip: TimelineClip; width: 
     photo = (
       <View style={{ position: 'absolute', width: iw, height: ih, left: width / 2 - (f.crop.x + f.crop.w / 2) * iw, top: height / 2 - (f.crop.y + f.crop.h / 2) * ih }}>
         <SafeImage source={clip.image} resizeMode="stretch" style={StyleSheet.absoluteFill} compact />
+        {video}
       </View>
     );
   } else {
-    photo = <SafeImage source={clip.image} resizeMode={contain ? 'contain' : 'cover'} style={StyleSheet.absoluteFill} compact />;
+    photo = <>
+      <SafeImage source={clip.image} resizeMode={contain ? 'contain' : 'cover'} style={StyleSheet.absoluteFill} compact />
+      {video}
+    </>;
   }
   return (
     <View style={[StyleSheet.absoluteFill, { overflow: 'hidden' }, contain && { backgroundColor: f.bg === 'white' ? '#FFFFFF' : '#000000' }]}>
@@ -168,7 +185,9 @@ export function ClipLayer({ clip, width, height }: { clip: TimelineClip; width: 
           <SafeImage source={clip.image} style={StyleSheet.absoluteFill} compact />
         </View>
       ) : null}
-      <View style={[StyleSheet.absoluteFill, css ? { filter: css } : undefined]}>{photo}</View>
+      <View style={[StyleSheet.absoluteFill, css ? { filter: css } : undefined, clip.motion && {
+        transform: [{ translateX: motion.tx * width }, { translateY: motion.ty * height }, { scale: motion.scale }],
+      }]}>{photo}</View>
     </View>
   );
 }
@@ -187,36 +206,90 @@ export const sceneClipAt = (scene: TimelineScene, localSec: number): number => {
  * 한 장면을 세로 9:16 화면으로 그린다. 미리보기·장면 편집·완성본 카드가 같은 그림을 쓴다.
  * 동영상은 커버 프레임으로 보여 준다(실제 재생은 최종 렌더링의 몫).
  */
-export function SceneCanvas({ scene, width, localSec = 0, clipIndex, selectedCell, onSelectCell }: CanvasProps) {
+type TitleLayout = {
+  photo?: number[]; perforated?: boolean;
+  decor: { x: number; y: number; w: number; h: number; fill?: string; stroke?: string; line?: number; radius?: number; opacity?: number; circle?: boolean }[];
+  text: { value: string; x?: number; y: number; px: number; width?: number; color: string; opacity?: number }[];
+};
+
+function TitleCanvas({ scene, width, height }: { scene: TimelineScene; width: number; height: number }) {
+  const theme = titleStyleOf(scene.titleStyle);
+  const layout: TitleLayout = titleLayouts[theme.id];
+  const ink: Record<string, string> = { accent: theme.accent, text: theme.text, sub: theme.sub, bg: theme.bg };
+  const base = width / aspectOf(scene.aspect).width;
+  const font = fontOf('gothic').style;
+  const day = scene.titleDay ? `DAY ${scene.titleDay}` : '';
+  const values: Record<string, string | undefined> = {
+    day, number: scene.titleDay?.toString(), date: scene.titleDate, title: scene.titleText,
+    dateWeekday: [scene.titleDate, scene.titleWeekday].filter(Boolean).join(' · '),
+    dayDate: [day, scene.titleDate, scene.titleWeekday].filter(Boolean).join(' · '),
+  };
+  const [x, y, w, h] = layout.photo ?? [];
+  return <View style={[styles.canvas, styles.titleCanvas, { width, height, backgroundColor: scene.titleStyle ? theme.bg : '#FDEDEB' }]}>
+    {!!layout.photo && !!scene.titlePhoto && <SafeImage source={scene.titlePhoto}
+      style={{ position: 'absolute', left: x * width, top: y * height, width: w * width, height: h * height }} />}
+    {layout.perforated && Array.from({ length: 22 }, (_, i) => <View key={i}
+      style={{ position: 'absolute', [i < 11 ? 'left' : 'right']: width * .035,
+        top: height * (.06 + (i % 11) * .08), width: width * .04, height: height * .03, borderRadius: 3 * base, backgroundColor: '#2A2A2A' }} />)}
+    {layout.decor.map((shape, index) => <View key={index} style={{
+      position: 'absolute', left: shape.x * width, top: shape.y * height, width: shape.w * width, height: shape.h * height,
+      backgroundColor: shape.fill ? (ink[shape.fill] ?? shape.fill) : 'transparent',
+      borderColor: shape.stroke ? (ink[shape.stroke] ?? shape.stroke) : 'transparent',
+      borderWidth: (shape.line ?? 0) * base,
+      borderRadius: shape.circle ? Math.min(shape.w * width, shape.h * height) / 2 : (shape.radius ?? 0) * base,
+      opacity: shape.opacity ?? 1,
+    }} />)}
+    {layout.text.map((line) => values[line.value] ? <Text key={line.value} allowFontScaling={false} numberOfLines={line.value === 'title' ? 2 : 1}
+      style={[font, { position: 'absolute', left: (line.x ?? (1 - (line.width ?? .9)) / 2) * width, width: (line.width ?? .9) * width,
+        top: line.y * height, fontSize: line.px * base, color: ink[line.color] ?? line.color, opacity: line.opacity ?? 1,
+        textAlign: line.x === undefined ? 'center' : 'left', includeFontPadding: false }]}>
+      {values[line.value]}
+    </Text> : null)}
+  </View>;
+}
+
+function cellFrame(template: Template | undefined, width: number, height: number) {
+  const edge = template?.look ? Math.min(width, height) * .028 : 0;
+  return { edge, bottom: template?.look === 'polaroid' ? height * .14 : edge };
+}
+
+export function SceneCanvas({ scene, width, localSec = 0, clipIndex, selectedCell, targetCell, onBeginCellDrag, onSelectCell, playing }: CanvasProps) {
   const height = width / aspectOf(scene.aspect).ratio;
-  if (scene.kind === 'title') {
-    return (
-      <View style={[styles.canvas, styles.titleCanvas, { width, height }]}>
-        <Text allowFontScaling={false} style={{ position: 'absolute', top: '40%', fontFamily: 'VlogGothic', fontSize: 48 * width / aspectOf(scene.aspect).width, color: colors.primary }}>{scene.titleDate}</Text>
-        <Text allowFontScaling={false} style={{ position: 'absolute', top: '52%', maxWidth: '90%', fontFamily: 'VlogGothic', fontSize: 56 * width / aspectOf(scene.aspect).width, color: colors.text, textAlign: 'center' }}>{scene.titleText}</Text>
-      </View>
-    );
-  }
+  if (scene.kind === 'title') return <TitleCanvas scene={scene} width={width} height={height} />;
   const index = clipIndex ?? sceneClipAt(scene, localSec);
   const clip: TimelineClip | undefined = scene.clips[index];
-  const caption = scene.mode === 'split' ? scene.caption : (clip?.caption ?? '');
-  const font = fontOf(scene.fontId).style;
-  const line = [scene.dateText, scene.placeText].filter(Boolean).join(' · ');
+  const clipTime = Math.max(0, localSec - scene.clips.slice(0, index).reduce((sum, item) => sum + item.seconds, 0));
+  const partTime = scene.mode === 'split' ? localSec : clipTime;
+  const legacyCaption = scene.mode === 'split' ? scene.caption : (clip?.caption ?? '');
+  const lines = scene.mode === 'split' ? scene.captionLines : clip?.captionLines;
+  const activeLines = lines?.filter((line) => isOverlayVisible(line.from, line.to, partTime));
+  const words = activeLines ?? (legacyCaption ? [{ text: legacyCaption, from: 0 }] : []);
+  const caption = scene.captionStyle ?? captionDefaults(scene.fontId, scene.captionPosition);
+  const label = scene.placeLabel ?? labelDefaults;
+  const emojis = scene.mode === 'split' ? scene.stickers : clip?.stickers;
+  const font = fontOf(caption.fontId).style;
+  const line = [scene.dateText, scene.placeText ? `${label.pin ? '📍 ' : ''}${scene.placeText}` : undefined].filter(Boolean).join(' · ');
+  const base = width / aspectOf(scene.aspect).width;
+  const labelAnimation = entrance(label.anim, playing === undefined ? 1 : localSec);
+  const labelOpacity = label.onlyAtStart ? Math.max(0, 1 - Math.max(0, localSec - placeLabelHoldSec(scene.seconds)) / Math.min(scene.seconds, PLACE_LABEL_FADE_SEC)) : 1;
+  const textWidth = (text: string, px: number) => Math.min(width*.94, Math.max(14, [...text].length * px + 24 * base));
   return (
-    <View style={[styles.canvas, { width, height }]}>
+    <View style={[styles.canvas, { width, height, backgroundColor: scene.template?.bg ?? '#000' }]}>
       {scene.mode === 'split' && scene.template ? (
         scene.template.rects.map((r: Rect, i) => {
           const c = scene.clips[i];
           const cellW = width * r[2];
           const cellH = height * r[3];
           const selected = selectedCell === i;
-          const cellStyle = { position: 'absolute' as const, left: `${r[0] * 100}%` as const, top: `${r[1] * 100}%` as const, width: `${r[2] * 100}%` as const, height: `${r[3] * 100}%` as const, padding: 1 };
+          const { edge, bottom } = cellFrame(scene.template, cellW, cellH);
+          const cellStyle = { position: 'absolute' as const, left: `${r[0] * 100}%` as const, top: `${r[1] * 100}%` as const, width: `${r[2] * 100}%` as const, height: `${r[3] * 100}%` as const,
+            backgroundColor: scene.template!.look ? '#fff' : 'transparent', transform: [{ rotate: `${scene.template!.rots?.[i] ?? 0}deg` }] };
           const cellBody = (
             <>
-              <View style={[StyleSheet.absoluteFill, { margin: 1, overflow: 'hidden' }, selected && styles.cellSelected]}>
-                {c ? <ClipLayer clip={c} width={cellW - 2} height={cellH - 2} /> : null}
+              <View style={[{ position: 'absolute', left: edge, right: edge, top: edge, bottom, overflow: 'hidden' }, selected && styles.cellSelected, targetCell === i && { borderWidth: 3, borderColor: colors.primary }]}>
+                {c ? <ClipLayer clip={c} width={cellW - 2 * edge} height={cellH - edge - bottom} localSec={localSec} playing={playing} /> : null}
               </View>
-              {c?.kind === 'video' ? <Text style={styles.videoMark}>▶</Text> : null}
+              {c?.kind === 'video' && (playing === undefined || !c.videoSource) ? <Text style={styles.videoMark}>▶</Text> : null}
             </>
           );
           // 칸 선택을 쓰지 않는 곳(미리보기)에서는 button 이 아닌 View 로 그린다.
@@ -224,6 +297,7 @@ export function SceneCanvas({ scene, width, localSec = 0, clipIndex, selectedCel
           return onSelectCell ? (
             <Pressable
               key={i}
+              onTouchStart={() => onBeginCellDrag?.(i)}
               onPress={() => onSelectCell(i)}
               accessibilityRole="button"
               accessibilityLabel={`${i + 1}번 칸 선택`}
@@ -239,12 +313,31 @@ export function SceneCanvas({ scene, width, localSec = 0, clipIndex, selectedCel
         })
       ) : clip ? (
         <>
-          <ClipLayer clip={clip} width={width} height={height} />
-          {clip.kind === 'video' ? <Text style={styles.videoMark}>▶</Text> : null}
+          <ClipLayer clip={clip} width={width} height={height} localSec={clipTime} playing={playing} />
+          {clip.kind === 'video' && (playing === undefined || !clip.videoSource) ? <Text style={styles.videoMark}>▶</Text> : null}
         </>
       ) : null}
-      {line ? <Text allowFontScaling={false} style={[font, { position: 'absolute', top: '78%', alignSelf: 'center', maxWidth: '90%', fontSize: 32 * width / aspectOf(scene.aspect).width, color: 'white', backgroundColor: 'rgba(0,0,0,0.5)', textAlign: 'center' }]}>{line}</Text> : null}
-      {caption ? <Text allowFontScaling={false} style={[font, { position: 'absolute', top: scene.captionPosition === 'top' ? '10%' : scene.captionPosition === 'center' ? '50%' : '86%', alignSelf: 'center', maxWidth: '90%', fontSize: 48 * width / aspectOf(scene.aspect).width, color: 'white', backgroundColor: 'rgba(0,0,0,0.5)', textAlign: 'center' }]}>{caption}</Text> : null}
+      {line && labelOpacity > 0 ? <Text allowFontScaling={false} pointerEvents="none" style={[font, {
+        position: 'absolute', top: labelY(label, words.length ? caption : undefined)*height,
+        alignSelf: 'center', maxWidth: '94%', fontSize: 32 * base, color: label.bg === 'white' ? '#191F28' : '#fff',
+        backgroundColor: backgroundOf(label.bg), textAlign: 'center', opacity: labelAnimation.opacity * labelOpacity,
+        transform: [{ translateY: labelAnimation.dy*height }, { scale: labelAnimation.scale }],
+      }]}>{line}</Text> : null}
+      {words.filter((word) => word.text.trim()).map((word, i) => {
+        const anim = entrance(caption.anim, playing === undefined ? 1 : partTime - word.from);
+        const fontSize = caption.px * base;
+        const boxWidth = textWidth(word.text, fontSize);
+        return <Text key={i} allowFontScaling={false} pointerEvents="none" style={[font, {
+          position: 'absolute', top: caption.y*height, left: Math.max(0, Math.min(width-boxWidth, width*caption.x-boxWidth/2)),
+          width: boxWidth, fontSize, lineHeight: fontSize*1.25, color: colorOf(caption.color), backgroundColor: backgroundOf(caption.bg),
+          textAlign: 'center', opacity: anim.opacity, transform: [{ translateY: anim.dy*height }, { scale: anim.scale }],
+        }]}>{word.text}</Text>;
+      })}
+      {emojis?.map((item, i) => {
+        const size = item.px*base;
+        return <Text key={i} allowFontScaling={false} pointerEvents="none" style={{ position: 'absolute',
+          left: width*item.x-size/2, top: height*item.y-size/2, fontSize: size, lineHeight: size*1.15, includeFontPadding: false }}>{item.emoji}</Text>;
+      })}
     </View>
   );
 }
@@ -259,25 +352,27 @@ interface StageProps {
   transition: TransitionId;
   /** 전환 진행도 0~1. 전환 중이 아니면 undefined */
   progress?: number;
+  playing?: boolean;
 }
 
 /**
  * 미리보기 무대: 장면을 그리고, 장면이 바뀌는 순간에는 전환 효과를 보여 준다.
  * 들어오는 장면이 앞 장면 위에 얹히며 페이드(투명도)·슬라이드(옆에서 밀기)·확대(커지며 나타남)로 바뀐다.
  */
-export function TransitionStage({ scene, prev, width, localSec, transition, progress }: StageProps) {
+export function TransitionStage({ scene, prev, width, localSec, transition, progress, playing }: StageProps) {
   const height = width / aspectOf(scene.aspect).ratio;
   // prev 가 없으면(첫 장면 예시) 어두운 바탕 위로 장면이 들어온다.
   const active = transition !== 'none' && progress !== undefined && progress < 1;
-  if (!active || progress === undefined) return <SceneCanvas scene={scene} width={width} localSec={localSec} />;
+  if (!active || progress === undefined) return <SceneCanvas scene={scene} width={width} localSec={localSec} playing={playing} />;
   const p = progress;
-  const incoming =
-    transition === 'fade'
-      ? { opacity: p }
-      : transition === 'slide'
-        ? { transform: [{ translateX: (1 - p) * width }] }
-        : { opacity: p, transform: [{ scale: 0.7 + 0.3 * p }] };
-  const outgoing = transition === 'slide' ? { transform: [{ translateX: -p * width * 0.3 }] } : undefined;
+  const slideX = transition === 'slide' ? (1-p)*width : 0;
+  const slideY = transition === 'slideUp' ? (1-p)*height : 0;
+  const scale = transition === 'zoom' ? .70+.30*p : transition === 'zoomOut' ? 1.30-.30*p
+    : transition === 'spin' ? .62+.38*p : transition === 'pop' ? .78+.22*p+Math.sin(p*Math.PI)*.12 : 1;
+  const incoming = { opacity: ['slide', 'slideUp', 'wipe', 'iris'].includes(transition) ? 1 : p,
+    transform: [{ translateX: slideX }, { translateY: slideY }, { scale }, { rotate: `${transition === 'spin' ? -28*(1-p) : 0}deg` }] };
+  const outgoing = { transform: [{ translateX: transition === 'slide' ? -p*width : 0 }, { translateY: transition === 'slideUp' ? -p*height : 0 }] };
+  const maskSize = Math.hypot(width, height) * p;
   return (
     <View style={{ width, height, overflow: 'hidden', borderRadius: 10, backgroundColor: colors.ink }}>
       {prev ? (
@@ -285,9 +380,17 @@ export function TransitionStage({ scene, prev, width, localSec, transition, prog
           <SceneCanvas scene={prev} width={width} localSec={prev.seconds} />
         </View>
       ) : null}
-      <View style={[StyleSheet.absoluteFill, incoming]}>
-        <SceneCanvas scene={scene} width={width} localSec={localSec} />
+      <View style={[StyleSheet.absoluteFill, incoming, transition === 'blur' && { filter: `blur(${(1-p)*7}px)` }]}>
+        <View style={transition === 'wipe' ? { width: width*p, height, overflow: 'hidden' } : transition === 'iris'
+          ? { overflow: 'hidden', width: maskSize, height: maskSize, borderRadius: maskSize/2, left: (width-maskSize)/2, top: (height-maskSize)/2 } : undefined}>
+          <View style={transition === 'iris' ? { left: (maskSize-width)/2, top: (maskSize-height)/2 } : undefined}>
+            <SceneCanvas scene={scene} width={width} localSec={localSec} playing={playing} />
+          </View>
+        </View>
       </View>
+      {(transition === 'flash' || transition === 'dip') &&
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill,
+          { backgroundColor: transition === 'flash' ? '#fff' : '#000', opacity: 1-Math.abs(p*2-1) }]} />}
     </View>
   );
 }
@@ -320,18 +423,20 @@ export function AspectPicker({ value, onChange, compact }: { value?: AspectId; o
 }
 
 /** 템플릿 모양대로 이미지를 채워 보여 주는 작은 카드 그림(템플릿 선택 화면) */
-export function LayoutThumb({ rects, images, width, ratio = 9 / 16 }: { rects: Rect[]; images: (string | number)[]; width: number; ratio?: number }) {
+export function LayoutThumb({ rects, template, images, width, ratio = 9 / 16 }: { rects: Rect[]; template?: Template; images: (string | number)[]; width: number; ratio?: number }) {
   const height = width / ratio;
   return (
-    <View style={[styles.canvas, { width, height }]}>
-      {rects.map((r, i) => (
+    <View style={[styles.canvas, { width, height, backgroundColor: template?.bg ?? colors.surface }]}>
+      {rects.map((r, i) => {
+        const { edge, bottom } = cellFrame(template, width*r[2], height*r[3]);
+        return (
         <View
           key={i}
-          style={{ position: 'absolute', left: `${r[0] * 100}%`, top: `${r[1] * 100}%`, width: `${r[2] * 100}%`, height: `${r[3] * 100}%`, padding: 1 }}
+          style={{ position: 'absolute', left: `${r[0] * 100}%`, top: `${r[1] * 100}%`, width: `${r[2] * 100}%`, height: `${r[3] * 100}%`, backgroundColor: template?.look ? "white" : "transparent", transform: [{ rotate: `${template?.rots?.[i] ?? 0}deg` }] }}
         >
-          {images[i] !== undefined ? <SafeImage source={images[i]} style={StyleSheet.absoluteFill} compact /> : null}
+          {images[i] !== undefined ? <SafeImage source={images[i]} style={{ position: "absolute", left: edge, top: edge, width: width*r[2]-2*edge, height: height*r[3]-edge-bottom }} compact /> : null}
         </View>
-      ))}
+      ); })}
     </View>
   );
 }

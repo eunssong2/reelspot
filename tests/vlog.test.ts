@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { quickBuild } from '../src/vlog/quick';
 import { emptyDraft, defaultSetting, draftProblem, buildTimeline, type VlogDay } from '../src/vlog/model';
 const day: VlogDay = { key: 'schedule/day', itineraryId: 'schedule', dayId: 'day', date: '2027-01-01', title: '여행', cancelled: false, mediaCount: 2, places: [{ key: 'visit', place: { id: 'visit', name: '카페' }, media: [
   { item: { id: 'a', kind: 'video', imageUrl: 'a' }, seconds: 15, memberId: 'member', time: '2027-01-01T00:00:00Z' },
@@ -26,6 +27,23 @@ test('timeline preserves selection order and never edits original records', () =
   const timeline = buildTimeline(d, { days: [day] });
   assert.deepEqual(timeline.scenes.find((s) => s.placeKey === 'visit')!.clips.map((c) => c.itemId), ['b', 'a']);
   assert.equal(JSON.stringify(day), original);
+});
+test('quick build keeps explicit edits and includes motion, title and end card in its real timeline', () => {
+  const source = structuredClone(day);
+  source.places[0].media[1].item.kind = 'photo';
+  const original = { ...emptyDraft('group'), dayKeys: [day.key], placeKeys: { [day.key]: ['visit'] } };
+  const result = quickBuild(original, [source]);
+  assert.equal(draftProblem(result.draft, [source]), null);
+  assert.deepEqual(result.draft.mediaIds.visit, ['a', 'b']);
+  const timeline = buildTimeline(result.draft, { days: [source] });
+  assert.deepEqual(timeline.scenes.map((scene) => scene.seconds), [2, 8, 2]);
+  assert.equal(timeline.scenes[1].clips[1].motion, 'zoomIn');
+  assert.equal(timeline.scenes[2].titleText, '함께한 날들');
+  const explicit = { ...result.draft, endCard: false, motion: 'none' as const };
+  const updated = quickBuild(explicit, [source]).draft;
+  assert.equal(updated.endCard, false);
+  assert.equal(updated.motion, 'none');
+  assert.deepEqual(original.mediaIds, {});
 });
 
 test('VB02: growing a split clamps each start and preserves subsecond originals', async () => {

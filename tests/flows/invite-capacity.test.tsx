@@ -19,8 +19,29 @@ test('capacity rejection after preview keeps the join action for a retry', async
     await act(async () => { tree = create(<Invite />); });
     const join = tree.root.findAll((n: any) => n.type === 'button' && text(n) === '모임 참여하기 →')[0];
     await act(async () => join.props.onPress());
-    expect(JSON.stringify(tree.toJSON())).toContain('모임 정원(15명)이 다 찼어요.');
+    expect(JSON.stringify(tree.toJSON())).toContain('모임 정원(10명)이 다 찼어요.');
     expect(tree.root.findAll((n: any) => n.type === 'button' && text(n) === '모임 참여하기 →')).toHaveLength(1);
     expect(tree.root.findAll((n: any) => n.type === 'button' && text(n) === '닫기')).toHaveLength(0);
+  } finally { if (tree) await act(async () => tree.unmount()); }
+});
+
+test('the keyboard checks a valid normalized code and a revoked join clears the pending preview', async () => {
+  fixtures.api.mockImplementation(async (path) => {
+    if (path === '/invite-preview?tokenOrCode=C4MPUS27') return { groupName: '모임', alreadyMember: false };
+    if (path === '/invitations/join') throw new ApiError('INVITE_REVOKED');
+    throw Error(path);
+  });
+  let tree: any;
+  try {
+    await act(async () => { tree = create(<Invite />); });
+    const field = () => tree.root.findAll((n: any) => n.type === 'TextInput' && n.props.accessibilityLabel === '초대 코드 또는 링크')[0];
+    await act(async () => field().props.onChangeText(' c4m-pus27 extra '));
+    expect(field().props.value).toBe('C4MPUS27');
+    await act(async () => field().props.onSubmitEditing());
+    expect(fixtures.storage.has('atp.pending-invite')).toBe(true);
+    const join = tree.root.findAll((n: any) => n.type === 'button' && text(n) === '모임 참여하기 →')[0];
+    await act(async () => join.props.onPress());
+    expect(fixtures.storage.has('atp.pending-invite')).toBe(false);
+    expect(JSON.stringify(tree.toJSON())).toContain('취소된 초대예요');
   } finally { if (tree) await act(async () => tree.unmount()); }
 });

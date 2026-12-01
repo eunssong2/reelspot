@@ -1,4 +1,7 @@
-import type { TextStyle } from 'react-native';
+import { boundCaptionLines, type CaptionLine, type CaptionStyle, type PlaceLabel, type Sticker, type TitleStyleId } from './appearance';
+import { dayOfWeekLabel } from './date';
+import type { Music } from './sound';
+import type { MotionId } from './motion';
 import { templatesFor, type Group, type Rect, type ItineraryPlace, type PlaceRecordItem, type Template } from './types';
 /**
  * 브이로그 제작의 데이터 모델과 순수 계산(화면 없음).
@@ -13,12 +16,13 @@ export const PHOTO_SEQUENCE_SEC = 3;
 /** 이어 재생에서 동영상 한 개가 쓰는 최대 구간(초) */
 export const VIDEO_SEQUENCE_MAX_SEC = 5;
 /** 분할 장면에 사진만 있을 때의 기본 길이(초) */
-export const PHOTO_SPLIT_SEC = 5;
+export const PHOTO_SPLIT_SEC = 3;
 /** 사진만 있는 장면에서 직접 고를 수 있는 길이(초) 범위 */
 export const MIN_PHOTO_SEC = 1;
 export const MAX_PHOTO_SEC = 10;
 /** 날짜가 바뀔 때 넣는 제목 화면 길이(초) */
 export const TITLE_CARD_SEC = 2;
+export const END_CARD_TEXT = '함께한 날들';
 /** 프로젝트 전체 기록 수·길이 제한 */
 export const MAX_ITEMS = 50;
 export const MAX_TOTAL_SEC = 180;
@@ -57,7 +61,20 @@ export const fitWidth = (id: AspectId | undefined, portraitW: number, maxW: numb
 
 // ---------- 장면 전환 ----------
 
-export type TransitionId = 'none' | 'fade' | 'slide' | 'zoom';
+export type TransitionId =
+  | 'none'
+  | 'fade'
+  | 'slide'
+  | 'slideUp'
+  | 'zoom'
+  | 'zoomOut'
+  | 'flash'
+  | 'dip'
+  | 'blur'
+  | 'spin'
+  | 'pop'
+  | 'wipe'
+  | 'iris';
 
 export interface TransitionPreset {
   id: TransitionId;
@@ -65,19 +82,43 @@ export interface TransitionPreset {
   desc: string;
 }
 
-/** 장면과 장면 사이에 들어가는 전환 효과. 장소별로 적용한다(제안 목록). */
+/** 장면과 장면 사이에 들어가는 전환 효과. 프로젝트 전체에 하나를 적용한다(제안 목록). */
 export const TRANSITIONS: TransitionPreset[] = [
   { id: 'none', label: '없음', desc: '바로 다음 장면으로' },
   { id: 'fade', label: '페이드', desc: '서서히 겹치며 바뀜' },
-  { id: 'slide', label: '슬라이드', desc: '옆으로 밀며 바뀜' },
+  { id: 'slide', label: '옆으로', desc: '옆에서 밀며 바뀜' },
+  { id: 'slideUp', label: '위로', desc: '아래에서 올라오며 바뀜' },
   { id: 'zoom', label: '확대', desc: '커지며 나타남' },
+  { id: 'zoomOut', label: '축소', desc: '작아지며 나타남' },
+  { id: 'flash', label: '흰 번쩍', desc: '흰 화면을 거쳐 바뀜' },
+  { id: 'dip', label: '검게', desc: '검은 화면을 거쳐 바뀜' },
+  // 캡컷 같은 편집 앱에서 많이 쓰는 효과를 참고한 것들
+  { id: 'blur', label: '블러', desc: '흐릿하다가 또렷해지며 바뀜' },
+  { id: 'spin', label: '회전', desc: '돌면서 커지며 나타남' },
+  { id: 'pop', label: '팝', desc: '톡 튀어 오르듯 나타남' },
+  { id: 'wipe', label: '와이프', desc: '왼쪽에서 닦아 내듯 바뀜' },
+  { id: 'iris', label: '원형', desc: '가운데서 동그랗게 퍼지며 바뀜' },
 ];
 /** 전환이 진행되는 시간(초). 다음 장면의 처음 구간 안에서 일어나며 전체 길이는 늘지 않는다. */
 export const TRANSITION_SEC = 0.5;
 
 // ---------- 색감 효과 ----------
 
-export type FilterId = 'none' | 'bright' | 'dark' | 'gray';
+export type FilterId =
+  | 'none'
+  | 'bright'
+  | 'dark'
+  | 'gray'
+  | 'warm'
+  | 'cool'
+  | 'film'
+  | 'vintage'
+  | 'vivid'
+  | 'fade'
+  | 'cinema'
+  | 'noir'
+  | 'dream'
+  | 'sunset';
 
 export interface FilterPreset {
   id: FilterId;
@@ -92,6 +133,17 @@ export const FILTERS: FilterPreset[] = [
   { id: 'bright', label: '밝게', css: 'brightness(1.3)' },
   { id: 'dark', label: '어둡게', css: 'brightness(0.7)' },
   { id: 'gray', label: '흑백', css: 'grayscale(1)' },
+  // 캡컷 같은 편집 앱의 인기 필터 느낌을 CSS 필터 조합으로 낸 것들(미리보기용)
+  { id: 'warm', label: '따뜻하게', css: 'sepia(0.25) saturate(1.2) brightness(1.05)' },
+  { id: 'cool', label: '차갑게', css: 'hue-rotate(185deg) saturate(0.7) brightness(1.05)' },
+  { id: 'film', label: '필름', css: 'sepia(0.3) contrast(1.1) saturate(0.9) brightness(1.02)' },
+  { id: 'vintage', label: '빈티지', css: 'sepia(0.55) contrast(0.9) saturate(0.8) brightness(1.05)' },
+  { id: 'vivid', label: '선명하게', css: 'saturate(1.6) contrast(1.15)' },
+  { id: 'fade', label: '페이드', css: 'contrast(0.82) brightness(1.12) saturate(0.85)' },
+  { id: 'cinema', label: '시네마', css: 'contrast(1.2) saturate(0.85) brightness(0.92) sepia(0.12)' },
+  { id: 'noir', label: '누아르', css: 'grayscale(1) contrast(1.4) brightness(0.9)' },
+  { id: 'dream', label: '몽환', css: 'brightness(1.1) contrast(0.9) saturate(1.3) blur(0.6px)' },
+  { id: 'sunset', label: '노을', css: 'sepia(0.4) saturate(1.5) hue-rotate(-12deg) brightness(1.02)' },
 ];
 export const filterOf = (id?: FilterId): FilterPreset => FILTERS.find((f) => f.id === id) ?? FILTERS[0];
 
@@ -140,36 +192,55 @@ export const isDefaultFrame = (f: FrameAdjust): boolean => f.fit === 'fill' && !
 
 // ---------- 글씨체 ----------
 
-export type FontId = 'gothic' | 'round' | 'hand';
-
-export interface FontPreset {
-  id: FontId;
-  label: string;
-  style: TextStyle;
-}
-
-/**
- * 글씨체 종류·명칭은 프리셋 제안이다. 앱에 글꼴 파일을 넣기 전까지는 기기 기본 글꼴 계열로 보여 준다
- * (최종 렌더링 연결 시 같은 id 를 실제 글꼴 파일에 매핑한다).
- */
-export const FONTS: FontPreset[] = [
+export const FONTS = [
+  { id: 'system', label: '기기 기본', style: {} },
   { id: 'gothic', label: '기본 고딕', style: { fontFamily: 'VlogGothic' } },
-  {
-    id: 'round',
-    label: '둥근체',
-    style: {
-      fontFamily: 'VlogRound',
-    },
-  },
-  {
-    id: 'hand',
-    label: '손글씨체',
-    style: {
-      fontFamily: 'VlogHand',
-    },
-  },
-];
-export const fontOf = (id: FontId): FontPreset => FONTS.find((f) => f.id === id) ?? FONTS[0];
+  { id: 'gothicTitle', label: '제목 고딕', style: { fontFamily: 'DoHyeon' } },
+  { id: 'bold', label: '임팩트', style: { fontFamily: 'BlackHanSans' } },
+  { id: 'boldFat', label: '초굵은체', style: { fontFamily: 'GasoekOne' } },
+  { id: 'gothicSharp', label: '선명 고딕', style: { fontFamily: 'GothicA1' } },
+  { id: 'gothicNeat', label: '단정 고딕', style: { fontFamily: 'GothicKR' } },
+  { id: 'gothicModern', label: '모던 고딕', style: { fontFamily: 'ModernKR' } },
+  { id: 'gothicSoft', label: '산뜻 고딕', style: { fontFamily: 'Sunflower' } },
+  { id: 'gothicThin', label: '얇은 고딕', style: { fontFamily: 'Stylish' } },
+  { id: 'gothicPlain', label: '담백 고딕', style: { fontFamily: 'GowunDodum' } },
+  { id: 'gothicIsland', label: '섬 고딕', style: { fontFamily: 'IslandGothic' } },
+  { id: 'serif', label: '명조체', style: { fontFamily: 'MyeongjoKR' } },
+  { id: 'serifSong', label: '옛 명조', style: { fontFamily: 'SongMyung' } },
+  { id: 'serifBatang', label: '고운 바탕', style: { fontFamily: 'GowunBatang' } },
+  { id: 'serifIsland', label: '섬 명조', style: { fontFamily: 'IslandMyeongjo' } },
+  { id: 'serifClassic', label: '고전체', style: { fontFamily: 'Diphylleia' } },
+  { id: 'scriptHand', label: '손글씨', style: { fontFamily: 'Gaegu' } },
+  { id: 'pen', label: '펜글씨', style: { fontFamily: 'PenKR' } },
+  { id: 'brush', label: '붓글씨', style: { fontFamily: 'BrushKR' } },
+  { id: 'brushYeon', label: '먹붓체', style: { fontFamily: 'YeonSung' } },
+  { id: 'brushIsland', label: '섬 붓글씨', style: { fontFamily: 'IslandBrush' } },
+  { id: 'handRough', label: '거친 손글씨', style: { fontFamily: 'Dokdo' } },
+  { id: 'handThin', label: '가는 손글씨', style: { fontFamily: 'EastSeaDokdo' } },
+  { id: 'handMelody', label: '또박 손글씨', style: { fontFamily: 'HiMelody' } },
+  { id: 'handKirang', label: '옛 간판체', style: { fontFamily: 'KirangHaerang' } },
+  { id: 'handStory', label: '동화 손글씨', style: { fontFamily: 'PoorStory' } },
+  { id: 'handDay', label: '하루 손글씨', style: { fontFamily: 'SingleDay' } },
+  { id: 'handFlower', label: '꽃잎 손글씨', style: { fontFamily: 'GamjaFlower' } },
+  { id: 'handCute', label: '아기 손글씨', style: { fontFamily: 'CuteFont' } },
+  { id: 'handDongle', label: '동글 손글씨', style: { fontFamily: 'Dongle' } },
+  { id: 'round', label: '둥근체', style: { fontFamily: 'VlogRound' } },
+  { id: 'quirkBagel', label: '통통체', style: { fontFamily: 'BagelFatOne' } },
+  { id: 'quirkMoirai', label: '또렷체', style: { fontFamily: 'MoiraiOne' } },
+  { id: 'quirkGugi', label: '각진체', style: { fontFamily: 'Gugi' } },
+  { id: 'quirkOrbit', label: '미래체', style: { fontFamily: 'Orbit' } },
+] as const;
+export type FontId = (typeof FONTS)[number]['id'] | 'hand';
+
+export const fontOf = (id: FontId) => id === 'hand' ? { id, label: '손글씨체', style: { fontFamily: 'VlogHand' } } : FONTS.find((f) => f.id === id) ?? FONTS[1];
+export const FONT_GROUPS = ['고딕', '명조', '손글씨', '개성'] as const;
+export const fontGroup = (id: FontId) => {
+  const index = FONTS.findIndex((option) => option.id === id);
+  if (id === 'hand') return '손글씨';
+  if (index >= FONTS.findIndex((option) => option.id === 'round')) return '개성';
+  if (index >= FONTS.findIndex((option) => option.id === 'scriptHand')) return '손글씨';
+  return index >= FONTS.findIndex((option) => option.id === 'serif') ? '명조' : '고딕';
+};
 export const FONT_SAMPLE = '오늘도 함께한 순간';
 
 // ---------- 제작 가능한 날짜·장소·기록 ----------
@@ -222,6 +293,8 @@ export const placesWithMedia = (day: VlogDay): VlogPlace[] => day.places.filter(
 // ---------- 초안 ----------
 
 export type PlayMode = 'sequence' | 'split';
+export const VIDEO_SPEEDS = [0.5, 1, 1.5, 2] as const;
+export type VideoSpeed = (typeof VIDEO_SPEEDS)[number];
 
 export interface PlaceSetting {
   mode: PlayMode;
@@ -239,10 +312,14 @@ export interface PlaceSetting {
   photoSec?: number;
   /** 이어 재생에서 동영상별로 직접 정한 사용 길이(초). 기록 id → 길이. 없으면 원본 길이(최대 5초) */
   videoLen?: Record<string, number>;
+  videoSpeed?: Record<string, VideoSpeed>;
+  captionLines?: Record<string, CaptionLine[]>;
+  stickers?: Record<string, Sticker[]>;
   /** 이 장면이 시작될 때의 전환 효과. 없으면 프로젝트 기본 전환을 따른다. */
   transition?: TransitionId;
   /** 색감 효과. 이어 재생은 기록 id, 분할은 'all' 이 키다. 없으면 원본 */
   filters?: Record<string, FilterId>;
+  motion?: MotionId;
   /** 화면 맞춤·자르기(이어 재생·분할 칸별). 기록 id → 설정. 없으면 채우기 */
   frames?: Record<string, Partial<FrameAdjust>>;
   /** 긴 동영상에서 쓸 구간의 시작(초). 기록 id → 시작 */
@@ -283,12 +360,21 @@ export interface VlogDraft {
   settings: Record<string, PlaceSetting>;
   /** (이전 버전) 전체 제목 화면 설정. 지금은 날짜별 dayTitleCard 를 쓴다. */
   titleCard: boolean;
+  titleStyle?: TitleStyleId;
+  titleCardSec?: number;
+  captionStyle?: CaptionStyle;
+  placeLabel?: PlaceLabel;
   /** 출력 화면 비율. 없으면 세로 */
   aspect?: AspectId;
   /** 날짜별 제목 화면을 넣을지. 날짜 key → 켬/끔(없으면 끔) */
   dayTitleCard?: Record<string, boolean>;
   /** 브이로그에서만 쓰는 날짜 제목. 날짜 key → 제목(없으면 일정의 날짜 제목). 원본 일정은 바뀌지 않는다. */
   dayTitles?: Record<string, string>;
+  endCard?: boolean;
+  endText?: string;
+  originalSound?: 'keep' | 'mute';
+  music?: Music;
+  motion?: MotionId;
   /** 장면 전환 효과. 없으면 'none' */
   transition?: TransitionId;
   render?: RenderMark;
@@ -354,7 +440,7 @@ const landscapeLabel = (label: string): string => {
  * 가로 화면에서는 같은 템플릿(id 동일)을 가로로 눕힌 배치([x,y,w,h] → [y,x,h,w])로 돌려준다.
  */
 export const splitTemplatesFor = (count: number, aspect: AspectId = 'portrait'): Template[] => {
-  if (count < 2 || count > MAX_SPLIT) return [];
+  if (count < 1 || count > MAX_SPLIT) return [];
   const list = templatesFor(count);
   if (aspect === 'portrait') return list;
   return list.map((t) => ({ ...t, label: landscapeLabel(t.label), rects: t.rects.map(([x, y, w, h]) => [y, x, h, w] as Rect) }));
@@ -395,7 +481,7 @@ export const isPhotoOnly = (media: VlogMedia[]): boolean => media.length > 0 && 
 
 export const clipSeconds = (m: VlogMedia, setting: PlaceSetting, photoOnly: boolean): number =>
   m.item.kind === 'video'
-    ? videoLength(m, setting)
+    ? videoLength(m, setting) / (setting.videoSpeed?.[m.item.id] ?? 1)
     : photoOnly
       ? clampPhotoSec(setting.photoSec ?? PHOTO_SEQUENCE_SEC)
       : PHOTO_SEQUENCE_SEC;
@@ -418,7 +504,11 @@ export interface TimelineClip {
   /** 동영상에서 쓸 구간의 시작(초) */
   startSec: number;
   seconds: number;
+  speed?: VideoSpeed;
+  motion?: MotionId;
   caption: string;
+  captionLines?: CaptionLine[];
+  stickers?: Sticker[];
   filter: FilterId;
   frame: FrameAdjust;
 }
@@ -435,6 +525,12 @@ export interface TimelineScene {
   transition: TransitionId;
   /** title 장면: 날짜·제목 */
   titleDate?: string;
+  titleStyle?: TitleStyleId;
+  titleDay?: number;
+  titleWeekday?: string;
+  titlePhotoId?: string;
+  titlePhoto?: string;
+  endCard?: boolean;
   titleText?: string;
   /** place 장면 */
   mode?: PlayMode;
@@ -442,6 +538,10 @@ export interface TimelineScene {
   clips: TimelineClip[];
   /** 분할 장면 전체에 붙는 자막 */
   caption: string;
+  captionStyle?: CaptionStyle;
+  captionLines?: CaptionLine[];
+  stickers?: Sticker[];
+  placeLabel?: PlaceLabel;
   dateText?: string;
   placeText?: string;
   fontId: FontId;
@@ -454,6 +554,8 @@ export interface Timeline {
   scenes: TimelineScene[];
   totalSec: number;
   itemCount: number;
+  originalSound?: 'keep' | 'mute';
+  music?: Music;
 }
 
 export interface BuildContext {
@@ -461,6 +563,11 @@ export interface BuildContext {
 }
 
 /** 초안을 순서대로 펼친 타임라인. 선택이 비어 있는 날짜·장소는 건너뛴다. */
+function titlePhoto(scenes: Omit<TimelineScene, 'startSec'>[]) {
+  const photo = scenes.flatMap((scene) => scene.clips).find((clip) => clip.kind === 'photo');
+  return photo ? { titlePhotoId: photo.itemId, titlePhoto: typeof photo.image === 'string' ? photo.image : undefined } : {};
+}
+
 export function buildTimeline(draft: VlogDraft, ctx: BuildContext): Timeline {
   const scenes: TimelineScene[] = [];
   let t = 0;
@@ -487,6 +594,8 @@ export function buildTimeline(draft: VlogDraft, ctx: BuildContext): Timeline {
         placeKey,
         seconds,
         transition: setting.transition ?? draft.transition ?? 'none',
+        captionStyle: draft.captionStyle,
+        placeLabel: draft.placeLabel,
         mode,
         template: mode === 'split' ? splitTemplatesFor(media.length, draft.aspect).find((x) => x.id === setting.templateId) : undefined,
         clips: media.map((m) => ({
@@ -496,14 +605,20 @@ export function buildTimeline(draft: VlogDraft, ctx: BuildContext): Timeline {
           videoSource: m.item.videoSource,
           startSec: m.item.kind === 'video' ? (setting.videoStart[m.item.id] ?? 0) : 0,
           seconds: mode === 'split' ? common : clipSeconds(m, setting, isPhotoOnly(media)),
+          speed: mode === 'sequence' && m.item.kind === 'video' ? setting.videoSpeed?.[m.item.id] : undefined,
+          motion: m.item.kind === 'photo' ? setting.motion ?? draft.motion : undefined,
           caption: setting.captions[m.item.id] ?? '',
+          captionLines: boundCaptionLines(setting.captionLines?.[m.item.id], mode === 'split' ? common : clipSeconds(m, setting, isPhotoOnly(media))),
+          stickers: setting.stickers?.[m.item.id],
           filter: setting.filters?.[mode === 'split' ? 'all' : m.item.id] ?? 'none',
           frame: clampFrame({ ...defaultFrame(), ...(setting.frames?.[m.item.id] ?? {}) }),
         })),
         caption: setting.captions.all ?? '',
+        captionLines: boundCaptionLines(setting.captionLines?.all, seconds),
+        stickers: setting.stickers?.all,
         dateText: setting.showDate ? day.date.replace(/-/g, '.') : undefined,
         placeText: setting.showPlace ? place.place.name : undefined,
-        fontId: setting.fontId,
+        fontId: draft.captionStyle?.fontId ?? setting.fontId,
         captionPosition: setting.captionPosition ?? 'bottom',
       });
     }
@@ -515,7 +630,11 @@ export function buildTimeline(draft: VlogDraft, ctx: BuildContext): Timeline {
         kind: 'title',
         dayKey,
         startSec: t,
-        seconds: TITLE_CARD_SEC,
+        seconds: draft.titleCardSec ?? TITLE_CARD_SEC,
+        titleStyle: draft.titleStyle,
+        titleDay: draft.dayKeys.indexOf(dayKey) + 1,
+        titleWeekday: `${dayOfWeekLabel(day.date)}요일`,
+        ...titlePhoto(placeScenes),
         transition: draft.transition ?? 'none',
         titleDate: day.date.replace(/-/g, '.'),
         titleText: draft.dayTitles?.[dayKey]?.trim() || day.title,
@@ -523,14 +642,35 @@ export function buildTimeline(draft: VlogDraft, ctx: BuildContext): Timeline {
         caption: '',
         fontId: 'gothic',
       });
-      t += TITLE_CARD_SEC;
+      t += draft.titleCardSec ?? TITLE_CARD_SEC;
     }
     for (const s of placeScenes) {
       scenes.push({ ...s, startSec: t });
       t += s.seconds;
     }
   }
-  return { scenes, totalSec: t, itemCount, aspect: aspectOf(draft.aspect).id, transition: draft.transition ?? 'none' };
+  if (draft.endCard && itemCount > 0) {
+    scenes.push({
+      id: 'title:end',
+      aspect: aspectOf(draft.aspect).id,
+      kind: 'title',
+      dayKey: scenes[scenes.length - 1].dayKey,
+      startSec: t,
+      seconds: TITLE_CARD_SEC,
+      transition: draft.transition ?? 'none',
+      titleText: draft.endText?.trim() || END_CARD_TEXT,
+      titleStyle: draft.titleStyle,
+      endCard: true,
+      clips: [],
+      caption: '',
+      fontId: 'gothic',
+    });
+    t += TITLE_CARD_SEC;
+  }
+  return {
+    scenes, totalSec: t, itemCount, aspect: aspectOf(draft.aspect).id, transition: draft.transition ?? 'none',
+    originalSound: draft.originalSound, music: draft.music,
+  };
 }
 
 /** 한 장소의 장면 길이(제목 화면 제외). 화면의 "8초" 표시용 */
@@ -560,7 +700,8 @@ export function draftSignature(draft: VlogDraft, timeline: Timeline): string {
     t: draft.title,
     a: timeline.aspect,
     x: timeline.transition,
-    s: timeline.scenes.map((s) => [s.id, s.titleText, s.seconds, s.mode, s.template?.id, s.transition, s.dateText, s.placeText, s.caption, s.fontId, s.captionPosition, s.clips.map((c) => [c.itemId, c.startSec, c.seconds, c.caption, c.filter, c.frame])]),
+    audio: [timeline.originalSound ?? 'keep', timeline.music],
+    s: timeline.scenes.map((s) => [s.id, s.titleText, s.titleStyle, s.titlePhotoId, s.titleDay, s.titleWeekday, s.seconds, s.mode, s.template?.id, s.transition, s.dateText, s.placeText, s.caption, s.captionLines, s.captionStyle, s.stickers, s.placeLabel, s.fontId, s.captionPosition, s.clips.map((c) => [c.itemId, c.startSec, c.seconds, c.caption, c.captionLines, c.stickers, c.filter, c.frame, c.speed, c.motion])]),
   });
 }
 

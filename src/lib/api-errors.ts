@@ -1,3 +1,5 @@
+import { GROUP_CAPACITY } from './group-capacity';
+
 export class NetworkError extends Error {
   constructor() { super('인터넷에 연결되어 있지 않아요. 연결을 확인하고 다시 시도해 주세요.'); }
 }
@@ -21,7 +23,7 @@ export class ApiError extends Error {
           FILE_CHANGED: '선택한 파일이 바뀌었어요. 파일을 다시 선택해 주세요.',
           MODERATION_RESTRICTED: '검토 또는 이용 제한으로 현재 볼 수 없는 기록이에요.',
           UNSUPPORTED_MEDIA_TYPE: '지원하지 않는 요청 형식이에요. 앱을 최신 버전으로 업데이트해 주세요.',
-          CAPACITY_FULL: '모임 정원 15명이 모두 찼어요.',
+          CAPACITY_FULL: `모임 정원 ${GROUP_CAPACITY}명이 모두 찼어요.`,
           INTERNAL_ERROR: '서버에서 요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.',
           CONCURRENT_CHANGE: '다른 변경과 겹쳤어요. 최신 상태를 확인한 뒤 다시 시도해 주세요.',
           OWNER_TRANSFER_REQUIRED: '방장을 다른 참여자에게 넘긴 뒤 나갈 수 있어요.',
@@ -48,13 +50,14 @@ export class ApiError extends Error {
           AUTH_INVALID: '로그인 인증에 실패했습니다. 다시 시작해 주세요.',
           AUTH_CANCELLED: '카카오 로그인을 취소했습니다.',
           PROVIDER_QUOTA_EXCEEDED:
-            '장소 검색 무료 한도에 도달했습니다. 지금은 직접 등록을 이용해 주세요.',
+            '카카오 장소 검색 한도에 도달했어요. 지금은 직접 등록을 이용해 주세요.',
           PLACE_SEARCH_NOT_ENABLED: '장소 검색 연결을 준비하고 있어요. 지금은 직접 등록을 이용해 주세요.',
           PROVIDER_UNAVAILABLE:
             '외부 서비스에 연결할 수 없습니다. 잠시 후 다시 시도하거나 직접 등록해 주세요.',
           INVITE_INVALID: '유효하지 않은 초대입니다. 링크나 코드를 확인해 주세요.',
           INVITE_EXPIRED: '초대가 만료되었습니다. 새 초대를 받아 주세요.',
           INVITE_REVOKED: '취소된 초대입니다. 새 초대를 받아 주세요.',
+          INVITE_ROTATION_PAUSED: '초대 자동 발급이 일시 중지됐어요. 초대·관리에서 다시 켤 수 있어요.',
           GROUP_CLOSED: '종료된 모임입니다.',
           REENTRY_BLOCKED: '이 모임의 재참여가 차단되어 있습니다.',
           DUPLICATE_VISIT: '이 날짜에 이미 추가한 장소입니다.',
@@ -81,6 +84,7 @@ export class ApiError extends Error {
           CONSENT_REQUIRED: '최신 필수 약관을 확인하고 동의해 주세요.',
           OWNER_ROLES_REMAIN: '방장인 모임의 역할을 먼저 정리해 주세요.',
           SCHEDULE_DATE_TAKEN: '이미 일정이 있는 날짜예요. 하루에는 일정을 하나만 만들 수 있어요.',
+          SCHEDULE_DAY_LIMIT: '이 일정에는 날짜를 최대 30일까지만 추가할 수 있어요.',
           DAY_BUSY: '이 날짜에 진행 중인 업로드가 있어요. 잠시 후 다시 시도해 주세요.',
           DAY_CANCELLED: '취소된 날에는 새 사진·영상이나 장소를 추가할 수 없어요.',
           NOT_EMPTY: '장소나 기록이 담긴 날은 삭제할 수 없어요.',

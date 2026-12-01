@@ -1,6 +1,8 @@
 import { requireOptionalNativeModule } from 'expo-modules-core';
 export const Transfer = requireOptionalNativeModule<{
+  shareTextToKakaoTalk(message: string): Promise<boolean>;
   normalizeCapture(uri: string): Promise<string>;
+  trimVideo(uri: string, startMs: number, endMs: number): Promise<string>;
   inspect(uri: string): Promise<string>;
   digest(uri: string): Promise<string>;
   enqueue(spec: string): Promise<void>;

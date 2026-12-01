@@ -137,7 +137,7 @@ export default function Plan() {
         value={title}
         onChangeText={(next) => setTitle(capTitle(title, next))}
       />
-      <Text
+      {!!baseline && <Text
         style={{
           textAlign: 'center',
           color: colors.accent,
@@ -148,8 +148,8 @@ export default function Plan() {
           padding: 16,
         }}
       >
-        위·아래 버튼으로 방문 순서를 바꾸세요.
-      </Text>
+        {visits.length ? '위·아래 버튼으로 방문 순서를 바꾸세요.' : '아직 담은 장소가 없어요. 장소를 담으면 여기서 순서와 시간을 바꿀 수 있어요.'}
+      </Text>}
       <TimeEditModal visible={!!editing} placeName={visits.find((v) => v.id === editing)?.name ?? ''}
         value={visits.find((v) => v.id === editing)?.plannedTime ?? undefined}
         onClose={() => setEditing('')} onSave={(time) => {

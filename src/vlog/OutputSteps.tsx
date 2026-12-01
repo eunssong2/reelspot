@@ -9,6 +9,7 @@ import { selectedPlaces, type StepCtx } from './ctx';
 import {
   aspectOf,
   fitWidth,
+  END_CARD_TEXT,
   TITLE_CARD_SEC,
   TRANSITION_SEC,
   daySeconds,
@@ -22,8 +23,13 @@ import {
   splitTemplatesFor,
   type VlogDay,
 } from './model';
-import { FooterButtons, Heading, StateCard, StepFrame, TransitionStage } from './parts';
+import { FooterButtons, Heading, SceneCanvas, StateCard, StepFrame, TransitionStage } from './parts';
 import { renderVlog, saveToGallery } from './vlogBridge';
+import { SoundOptions } from './SoundOptions';
+import { Sheet } from '../components/ui';
+import { TITLE_STYLES } from './appearance';
+import { VlogChoices } from './OverlayControls';
+import { useBackgroundMusic } from './sound';
 
 const titleOf = (ctx: StepCtx) => ctx.draft.title.trim() || defaultTitle(ctx.group);
 const weekday = (iso: string) => `${shortDotDateLabel(iso)} ${dayOfWeekLabel(iso)}요일`;
@@ -31,6 +37,7 @@ const weekday = (iso: string) => `${shortDotDateLabel(iso)} ${dayOfWeekLabel(iso
 /** 4단계 마무리: 여러 날짜·장소를 하나의 영상으로 잇는 순서와 완료 상태를 확인한다. */
 export function ComposeStep({ ctx }: { ctx: StepCtx }) {
   const { draft, days, timeline } = ctx;
+  const [titleOpen, setTitleOpen] = useState(false);
   const picked = draft.dayKeys.map((k) => days.find((d) => d.key === k)).filter((d): d is VlogDay => Boolean(d));
   const places = selectedPlaces(draft, days);
   const undone = places.filter((x) => !draft.settings[x.place.key]?.done);
@@ -46,6 +53,9 @@ export function ComposeStep({ ctx }: { ctx: StepCtx }) {
     ctx.go({ step: 'preview' });
   };
 
+  const titleSample = timeline.scenes.find((scene) => scene.kind === 'title' && !scene.endCard);
+  const date = picked[0]?.date ?? '2026-01-01';
+  const titleSeconds = draft.titleCardSec ?? TITLE_CARD_SEC;
   return (
     <StepFrame
       title="전체 구성"
@@ -68,6 +78,42 @@ export function ComposeStep({ ctx }: { ctx: StepCtx }) {
       <Text style={styles.sub}>
         {picked.length}일 · {places.length}곳 · 예상 {timeline.totalSec}초
       </Text>
+      <ActionButton label="제목 화면 설정" tone="secondary" onPress={() => setTitleOpen(true)} />
+      <Sheet visible={titleOpen} title="제목 화면 설정" onClose={() => setTitleOpen(false)}>
+        <Text style={styles.sub}>모든 날짜 제목 화면에 같은 모양과 길이를 적용해요.</Text>
+        <View style={{ alignItems: 'center' }}>
+          <SceneCanvas width={draft.aspect === 'landscape' ? 165 : 101} scene={{
+            id: 'title-sample', kind: 'title', aspect: timeline.aspect, dayKey: '', startSec: 0, transition: 'none',
+            seconds: titleSeconds, fontId: 'gothic', clips: [], caption: '',
+            titleDate: date.replace(/-/g, '.'), titleWeekday: `${dayOfWeekLabel(date)}요일`,
+            titleText: picked[0]?.title ?? '함께한 날들', titleDay: 1,
+            ...titleSample, titleStyle: draft.titleStyle ?? 'soft',
+          }} />
+        </View>
+        <VlogChoices label="제목 화면 모양" items={TITLE_STYLES} value={draft.titleStyle ?? 'soft'}
+          onChange={(titleStyle) => ctx.update((value) => ({ ...value, titleStyle }))} />
+        <VlogChoices label="제목 화면 길이" items={['1','2','3','4','5'].map((id) => ({ id, label: `${id}초` }))}
+          value={String(titleSeconds)} onChange={(duration) => ctx.update((value) => ({ ...value, titleCardSec: Number(duration) }))} />
+        <ActionButton label="제목 화면 설정 완료" onPress={() => setTitleOpen(false)} />
+      </Sheet>
+      <SoundOptions ctx={ctx} />
+      <View style={styles.dayTitleBox}>
+        <View style={styles.dayTitleTop}>
+          <Text style={styles.cardSub}>끝 화면 {TITLE_CARD_SEC}초</Text>
+          <Switch style={{ minWidth: 48, minHeight: 48 }} value={Boolean(draft.endCard)}
+            accessibilityLabel="끝 화면 넣기" trackColor={{ true: colors.primary }}
+            onValueChange={(endCard) => ctx.update((d) => ({ ...d, endCard }))} />
+        </View>
+        {draft.endCard && <TextInput
+          value={draft.endText ?? ''}
+          onChangeText={(endText) => ctx.update((d) => ({ ...d, endText }))}
+          placeholder={END_CARD_TEXT}
+          placeholderTextColor={colors.textMuted}
+          accessibilityLabel="끝 화면 문구"
+          maxLength={30}
+          style={styles.dayTitleInput}
+        />}
+      </View>
 
       {picked.map((day, di) => {
         const keys = draft.placeKeys[day.key] ?? [];
@@ -81,7 +127,7 @@ export function ComposeStep({ ctx }: { ctx: StepCtx }) {
             </View>
             <View style={styles.dayTitleBox}>
               <View style={styles.dayTitleTop}>
-                <Text style={styles.cardSub}>날짜 제목 화면 {TITLE_CARD_SEC}초</Text>
+                <Text style={styles.cardSub}>날짜 제목 화면 {titleSeconds}초</Text>
                 <Switch style={{ minWidth: 48, minHeight: 48 }}
                   value={Boolean(draft.dayTitleCard?.[day.key])}
                   onValueChange={(v) => ctx.update((d) => ({ ...d, dayTitleCard: { ...(d.dayTitleCard ?? {}), [day.key]: v } }))}
@@ -162,7 +208,7 @@ function Arrows({ onUp, onDown, label }: { onUp?: () => void; onDown?: () => voi
 
 /**
  * 5단계: 전체 미리보기. 최종 출력과 같은 타임라인(구간·배치)을 장면 단위로 재생한다.
- * 동영상은 커버 프레임으로 보여 주며 실제 움직임·소리는 최종 렌더링에서 만들어진다.
+ * 동영상 미리보기는 음소거로 재생하며 선택한 배경 음악을 들을 수 있다.
  */
 export function PreviewStep({ ctx }: { ctx: StepCtx }) {
   const { width } = useWindowDimensions();
@@ -170,6 +216,7 @@ export function PreviewStep({ ctx }: { ctx: StepCtx }) {
   const total = timeline.totalSec;
   const [t, setT] = useState(0);
   const [playing, setPlaying] = useState(false);
+  const musicPlayer = useBackgroundMusic(timeline.music, playing);
   const [trackW, setTrackW] = useState(0);
   const problem = draftProblem(draft, ctx.days);
   const signature = useMemo(() => draftSignature(draft, timeline), [draft, timeline]);
@@ -206,10 +253,19 @@ export function PreviewStep({ ctx }: { ctx: StepCtx }) {
   }
 
   const play = () => {
-    if (t >= total) setT(0);
+    if (t >= total) seek(0);
     setPlaying((p) => !p);
   };
-  const seek = (sec: number) => setT(Math.max(0, Math.min(total, sec)));
+  const seek = (sec: number) => {
+    const next = Math.max(0, Math.min(total, sec));
+    setT(next);
+    if (timeline.music && musicPlayer.duration > 0) musicPlayer.currentTime = next % musicPlayer.duration;
+  };
+  const editCurrent = () => {
+    setPlaying(false);
+    const placeKey = scene.placeKey ?? draft.placeKeys[scene.dayKey]?.[0];
+    ctx.go(placeKey ? { step: 'edit', placeKey } : { step: 'compose' });
+  };
   const marks = ctx.draft.dayKeys
     .map((k) => timeline.scenes.find((s) => s.dayKey === k))
     .filter((s): s is NonNullable<typeof s> => Boolean(s))
@@ -233,13 +289,13 @@ export function PreviewStep({ ctx }: { ctx: StepCtx }) {
         />
       }
     >
-      <Pressable style={{ minWidth: 48, minHeight: 48, justifyContent: 'center' }} onPress={ctx.back} accessibilityRole="button" hitSlop={8}>
+      <Pressable style={{ minWidth: 48, minHeight: 48, justifyContent: 'center' }} onPress={editCurrent} accessibilityRole="button" hitSlop={8}>
         <Text style={styles.previewTitle}>{titleOf(ctx)}  <Text style={styles.link}>수정</Text></Text>
       </Pressable>
 
       <View style={styles.center}>
         <Pressable style={{ minWidth: 48, minHeight: 48, justifyContent: 'center' }} onPress={play} accessibilityRole="button" accessibilityLabel={playing ? '일시정지' : '재생'}>
-          <TransitionStage scene={scene} prev={prevScene} width={canvasW} localSec={t - scene.startSec} transition={scene.transition} progress={transProgress} />
+          <TransitionStage scene={scene} prev={prevScene} width={canvasW} localSec={t - scene.startSec} transition={scene.transition} progress={transProgress} playing={playing} />
           {!playing ? (
             <View style={styles.playWrap} pointerEvents="none">
               <View style={styles.playBtn}>
@@ -276,7 +332,7 @@ export function PreviewStep({ ctx }: { ctx: StepCtx }) {
       </View>
       <Text style={styles.format}>{aspectOf(timeline.aspect).output}</Text>
       {problem ? <Text style={styles.problem}>{problem}</Text> : null}
-      <Pressable style={{ minWidth: 48, minHeight: 48, justifyContent: 'center' }} onPress={() => ctx.go({ step: 'compose' })} accessibilityRole="button" hitSlop={8}>
+      <Pressable style={{ minWidth: 48, minHeight: 48, justifyContent: 'center' }} onPress={editCurrent} accessibilityRole="button" hitSlop={8}>
         <Text style={[styles.link, styles.centerText]}>자막·장면 수정</Text>
       </Pressable>
     </StepFrame>
@@ -288,6 +344,7 @@ type RunState = 'running' | 'failed' | 'not_connected';
 /** 5단계: 영상 생성. 실제 처리 상태가 있을 때만 진행률을 보여 주고, 연결 전에는 그대로 알린다. */
 export function GenerateStep({ ctx }: { ctx: StepCtx }) {
   const [state, setState] = useState<RunState>('running');
+  const [failure, setFailure] = useState('');
   const [progress, setProgress] = useState<number | null>(null);
   const [runId, setRunId] = useState(0);
   const cancelled = useRef(false);
@@ -304,11 +361,21 @@ export function GenerateStep({ ctx }: { ctx: StepCtx }) {
     const isCancelled = () => cancelled.current || generation.current !== request;
     cancelled.current = false;
     setState('running');
+    setFailure('');
     setProgress(null);
     const c = ctxRef.current;
     const signature = draftSignature(c.draft, c.timeline);
     (async () => {
-      try { await c.revalidate(); } catch (e) { running.current = false; if (!isCancelled()) { setState('failed'); c.toast((e as Error).message); } return; }
+      try {
+        await c.revalidate();
+      } catch (error) {
+        running.current = false;
+        if (!isCancelled()) {
+          setFailure(error instanceof Error ? error.message : '');
+          setState('failed');
+        }
+        return;
+      }
       if (isCancelled()) return;
       const outcome = await renderVlog({
         title: titleOf(c),
@@ -318,14 +385,23 @@ export function GenerateStep({ ctx }: { ctx: StepCtx }) {
       });
       if (isCancelled()) return;
       running.current = false;
-      if (outcome.status === 'cancelled') { setState('failed'); c.toast('영상 생성이 중단됐어요. 다시 시도해 주세요.'); return; }
+      if (outcome.status === 'cancelled') {
+        const message = '영상 생성이 중단됐어요. 다시 시도해 주세요.';
+        setFailure(message);
+        setState('failed');
+        c.toast(message);
+        return;
+      }
       if (outcome.status === 'done') {
         ctxRef.current.update((d) => ({
           ...d,
           render: { signature, uri: outcome.uri, durationSec: outcome.durationSec, createdAt: Date.now(), savedToGallery: false },
         }));
         ctxRef.current.replace({ step: 'result' });
-      } else setState(outcome.status === 'not_connected' ? 'not_connected' : 'failed');
+      } else {
+        if (outcome.status === 'failed') setFailure(outcome.reason ?? '');
+        setState(outcome.status === 'not_connected' ? 'not_connected' : 'failed');
+      }
     })();
     return () => {
       cancelled.current = true;
@@ -366,7 +442,7 @@ export function GenerateStep({ ctx }: { ctx: StepCtx }) {
               body={
                 state === 'not_connected'
                   ? '영상 렌더링 기능이 앱에 연결되면 만들 수 있어요. 편집 내용은 그대로 남아 있어요.'
-                  : '편집 내용은 그대로 남아 있어요. 다시 생성하거나 편집으로 돌아가세요.'
+                  : failure || '편집 내용은 그대로 남아 있어요. 다시 생성하거나 편집으로 돌아가세요.'
               }
             />
             <ActionButton label="편집으로" tone="secondary" onPress={() => ctx.go({ step: 'compose' })} style={styles.genBtn} />

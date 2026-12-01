@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Image, Text, View, Pressable } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { shareGroupInvite } from '../../lib/invite-share';
@@ -7,61 +7,88 @@ import { ApiError, api, awaitOperation, coverSource, getGroup } from '../../lib/
 import { useAppToast } from '../../components/toast-provider';
 import { useFocusLoad } from '../../lib/effects';
 import { useAccount } from '../../lib/state';
+import { GROUP_CAPACITY } from '../../lib/group-capacity';
 import { monthDayTime } from '../../lib/day-labels';
 import { uploadAndApplyImage } from '../../lib/uploads';
 import { Screen, Button, P, confirm, useAction, colors, TextButton, Info } from '../../components/ui';
 const STATE: Record<string, string> = { active: '사용 가능', exhausted: '소진', expired: '만료', revoked: '취소' };
+const lostAccess = (error: unknown) => error instanceof ApiError &&
+  ['FORBIDDEN', 'ACCESS_REVOKED', 'GROUP_CLOSED', 'NOT_FOUND', 'AUTH_EXPIRED'].includes(error.code);
+const newestFirst = (x: any, y: any) => y.issuedAt.localeCompare(x.issuedAt) || y.id.localeCompare(x.id);
 export default function Invites() {
   const { id } = useLocalSearchParams<{ id: string }>(),
     { session } = useAccount(),
-    [group, setGroup] = useState<any>(null),
-    [items, setItems] = useState<any[]>([]),
+    [snapshot, setSnapshot] = useState<{ scope: string; group: any; items: any[]; rotationPaused: boolean }>(),
+    [refreshFailed, setRefreshFailed] = useState(false),
     [message, setMessage] = useState(''),
     [advanced, setAdvanced] = useState(false);
   const toast = useAppToast();
   const [now, setNow] = useState(Date.now());
   const a = useAction(),
     cover = useAction({ inlineRetry: false });
+  const scope = `${session?.userId ?? ''}/${id}`;
+  const activeScope = useRef(scope);
+  activeScope.current = scope;
+  const generation = useRef(0);
+  const currentSnapshot = snapshot?.scope === scope ? snapshot : undefined;
+  const group = currentSnapshot?.group;
+  const items = currentSnapshot?.items ?? [];
+  const rotationPaused = currentSnapshot?.rotationPaused ?? false;
   async function load(createFirst = false) {
-    let [g, r] = await Promise.all([getGroup(id), api(`/groups/${id}/invites`)]);
-    if (createFirst && r.invites.length === 0) {
-      await api(`/groups/${id}/invites/current`, {});
-      r = await api(`/groups/${id}/invites`);
+    const read = ++generation.current;
+    const currentRead = () => activeScope.current === scope && read === generation.current;
+    try {
+      let [g, r] = await Promise.all([getGroup(id), api(`/groups/${id}/invites`)]);
+      if (!currentRead()) return;
+      if (createFirst && !r.rotationPaused && r.invites.length === 0) {
+        await api(`/groups/${id}/invites/current`, { automatic: true });
+        r = await api(`/groups/${id}/invites`);
+      }
+      if (currentRead()) {
+        setSnapshot({ scope, group: g, items: [...r.invites].sort(newestFirst), rotationPaused: r.rotationPaused === true });
+        setRefreshFailed(false);
+      }
+    } catch (error) {
+      if (currentRead() && lostAccess(error)) setSnapshot(undefined);
+      if (currentRead()) { setRefreshFailed(!lostAccess(error)); throw error; }
     }
-    setGroup(g);
-    setItems(
-      r.invites.sort(
-        (x: any, y: any) => y.issuedAt.localeCompare(x.issuedAt) || y.id.localeCompare(x.id),
-      ),
-    );
   }
   useFocusLoad(() => {
     setNow(Date.now());
     void a.run(() => load(true));
     const timer = setInterval(() => { setNow(Date.now()); void a.run(load); }, 60000);
-    return () => clearInterval(timer);
-  }, [id]);
+    return () => { generation.current++; clearInterval(timer); };
+  }, [scope]);
   async function live(inviteId: string) {
-    const r = await api(`/groups/${id}/invites`);
-    setItems(
-      r.invites.sort(
-        (x: any, y: any) => y.issuedAt.localeCompare(x.issuedAt) || y.id.localeCompare(x.id),
-      ),
-    );
-    let item = r.invites.find((x: any) => x.id === inviteId && x.state === 'active');
-    if (!item) {
-      item = await api(`/groups/${id}/invites/current`, {});
+    const read = ++generation.current;
+    const currentRead = () => activeScope.current === scope && read === generation.current;
+    try {
+      const r = await api(`/groups/${id}/invites`);
+      if (!currentRead()) return;
+      setSnapshot((current) => current?.scope === scope ? {
+        ...current, items: [...r.invites].sort(newestFirst), rotationPaused: r.rotationPaused === true,
+      } : current);
+      const item = r.invites.find((x: any) => x.id === inviteId && x.state === 'active');
+      if (item) return item;
+      if (r.rotationPaused) throw new ApiError('INVITE_ROTATION_PAUSED');
+      const replacement = await api(`/groups/${id}/invites/current`, { automatic: true });
+      if (!currentRead()) return;
       await load();
+      return replacement;
+    } catch (error) {
+      if (activeScope.current === scope && lostAccess(error)) { generation.current++; setSnapshot(undefined); }
+      throw error;
     }
-    if (!item) throw new Error('현재 사용할 수 없는 초대입니다. 새 초대를 발급해 주세요.');
-    return item;
   }
   async function send(item: any, action: 'link' | 'code' | 'share') {
     await a.run(async () => {
       const fresh = await live(item.id);
-      if (action === 'share')
+      if (!fresh || activeScope.current !== scope) return;
+      if (action === 'share') {
         await shareGroupInvite(group, fresh);
-      else {
+        await load();
+        setNow(Date.now());
+      } else {
         await Clipboard.setStringAsync(action === 'link' ? fresh.link : fresh.code);
         toast(action === 'link' ? '링크를 복사했어요' : '코드를 복사했어요');
       }
@@ -73,6 +100,7 @@ export default function Invites() {
         try { await api(`/invites/${item.id}/revocation`, { expectedVersion: item.version }); }
         catch (error) {
           if (error instanceof ApiError && error.code === 'VERSION_CONFLICT') { await load(); toast('초대 상태가 바뀌어 다시 불러왔어요'); return; }
+          if (lostAccess(error)) await load();
           throw error;
         }
         await load();
@@ -102,7 +130,7 @@ export default function Invites() {
               })
             }
           >
-            ＋ 새 초대 발급하기
+            {rotationPaused ? '자동 발급 다시 켜기' : '＋ 새 초대 발급하기'}
           </Button>}
           <Text style={{ fontSize: 12, color: colors.muted, textAlign: 'center' }}>
             사용 중인 초대는 7일 또는 확인 50회 후 자동으로 교체돼요
@@ -172,7 +200,7 @@ export default function Invites() {
         </View>
       )}
       {!!group?.coverAssetId && <TextButton onPress={() => router.push({ pathname: '/report', params: { targetType: 'cover', targetId: group.coverAssetId } })}>모임 사진 신고</TextButton>}
-      {group?.activeCount >= 15 && <P>지금은 정원이 다 찼어요. 자리가 나야 새로 참여할 수 있어요.</P>}
+      {group?.activeCount >= GROUP_CAPACITY && <P>지금은 정원이 다 찼어요. 자리가 나야 새로 참여할 수 있어요.</P>}
       {cover.error ? cover.errorView : null}
       {group && (
         <>
@@ -211,6 +239,7 @@ export default function Invites() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="초대 코드 복사"
+            disabled={a.busy}
             onPress={() => send(current, 'code')}
             style={({ pressed }) => ({
               backgroundColor: 'white',
@@ -268,9 +297,9 @@ export default function Invites() {
           </View>}
         </View>
       ) : (
-        a.hasRun &&
-        !a.busy &&
-        !a.error && <><P>지금 사용할 수 있는 초대가 없어요. 새 초대를 만들면 다시 공유할 수 있어요.</P><Button onPress={() => a.run(async () => { await api(`/groups/${id}/invites/current`, {}); await load(); })}>새 초대 만들기</Button></>
+        group && (rotationPaused
+          ? <Info title="초대 자동 발급이 일시 중지됐어요">이전 초대·관리에서 자동 발급을 다시 켤 수 있어요.</Info>
+          : a.hasRun && !a.busy && !a.error && <P>지금 사용할 수 있는 초대가 없어요. 이전 초대·관리에서 새 초대를 발급할 수 있어요.</P>)
       )}
       <Info>받은 사람이 다른 사람에게 전달하면 그 사람도 참여할 수 있어요.</Info>
       {advanced && previous.length > 0 && (
@@ -341,10 +370,10 @@ export default function Invites() {
           </View>
         );
       })}
-      <TextButton color={colors.sub} onPress={() => router.push(`/group/manage?id=${id}`)}>
+      {group && <TextButton color={colors.sub} onPress={() => router.push(`/group/manage?id=${id}`)}>
         함께하는 친구 보기 ›
-      </TextButton>
-      {a.error && group && <P>초대 목록을 새로 불러오지 못했어요.</P>}
+      </TextButton>}
+      {group && refreshFailed && <P>초대 목록을 새로 불러오지 못했어요.</P>}
       {a.errorView}
     </Screen>
   );

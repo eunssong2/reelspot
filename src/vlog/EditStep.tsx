@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Keyboard, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, useWindowDimensions, View } from 'react-native';
 
-import { applyFont } from './edits';
+import { OverlayGesture, VlogChoices, VlogNumber } from './OverlayControls';
+import { animationOptions, boundCaptionLines, CAPTION_BGS, CAPTION_COLORS, captionDefaults, labelDefaults, newSticker, splitCaptionTime, STICKERS, STICKER_SIZES,
+  type CaptionLine, type CaptionStyle, type Sticker } from './appearance';
+import { applyFont, copyCaptions, undoCaptionCopy, type CaptionCopy } from './edits';
 import { SafeImage } from './ui/SafeImage';
 import { ActionButton } from './ui/FormParts';
 import { colors, GUTTER, radius, shadow } from './tokens';
@@ -13,6 +16,7 @@ import {
   FILTERS,
   clampFrame,
   FONTS,
+  FONT_GROUPS,
   fitWidth,
   FONT_SAMPLE,
   TRANSITIONS,
@@ -21,18 +25,23 @@ import {
   MIN_PHOTO_SEC,
   PHOTO_SEQUENCE_SEC,
   PHOTO_SPLIT_SEC,
+  VIDEO_SPEEDS,
   clampPhotoSec,
   defaultSetting,
   fontOf,
+  fontGroup,
   isPhotoOnly,
   videoLength,
   moveItem,
+  splitTemplatesFor,
   resolveMedia,
   type FilterId,
   type FontId,
   type PlaceSetting,
 } from './model';
 import { FooterButtons, Heading, SceneCanvas, StateCard, StepFrame, TransitionStage } from './parts';
+import { MOTIONS, motionOf } from './motion';
+import { useSplitCellDrag } from './useSplitCellDrag';
 
 /** 한 장소의 설정을 고친다. 고치면 "이 장소 완료"는 풀린다. */
 const patch = (ctx: StepCtx, placeKey: string, change: Partial<PlaceSetting>) =>
@@ -57,6 +66,23 @@ export function EditStep({ ctx, placeKey }: { ctx: StepCtx; placeKey?: string })
     const hide = Keyboard.addListener('keyboardDidHide', () => { setKeyboardOpen(false); });
     return () => { show.remove(); hide.remove(); };
   }, []);
+  const [rangeTime, setRangeTime] = useState<number | null>(null);
+  const [dragging, setDragging] = useState<'caption' | number | null>(null);
+  const [overlayPreview, setOverlayPreview] = useState<Pick<Sticker, 'x' | 'y' | 'px'>>();
+  const [activeSticker, setActiveSticker] = useState(0);
+  const [stickersOpen, setStickersOpen] = useState(false);
+  const [copyUndo, setCopyUndo] = useState<{ place: string; source: string; changes: CaptionCopy[] }>();
+  const sceneRequested = useRef<{ started: number; seconds: number }>(null);
+  useEffect(() => {
+    if (rangeTime === null) return;
+    const timer = setInterval(() => {
+      const reference = sceneRequested.current;
+      if (!reference) return;
+      const elapsed = (Date.now()-reference.started)/1000;
+      setRangeTime(elapsed < reference.seconds ? elapsed : null);
+    }, 60);
+    return () => clearInterval(timer);
+  }, [rangeTime === null]);
   const [clipIndex, setClipIndex] = useState(0);
   // 분할 장면에서 고른 칸(0부터)
   const [cell, setCell] = useState(0);
@@ -89,6 +115,29 @@ export function EditStep({ ctx, placeKey }: { ctx: StepCtx; placeKey?: string })
   const found = locate(ctx.days, placeKey);
   const scene = ctx.timeline.scenes.find((s) => s.placeKey === placeKey);
 
+  const maxW = Math.min(width, 430) - GUTTER * 2;
+  const aspect = aspectOf(scene?.aspect);
+  const previewW = fitWidth(aspect.id, Math.min(keyboardOpen ? 40 : height < 700 ? 85 : 130, maxW * 0.5), maxW);
+  const cellDrag = useSplitCellDrag({
+    rects: scene?.template?.rects,
+    width: previewW,
+    height: previewW / aspect.ratio,
+    enabled: scene?.mode === 'split' && (scene.clips.length ?? 0) > 1 && !keyboardOpen && !demo && dragging === null && rangeTime === null,
+    onSwap: (from, to) => {
+      if (!scene || !placeKey) return;
+      const a = scene.clips[from].itemId, b = scene.clips[to].itemId;
+      ctx.update((draft) => {
+        const ids = [...(draft.mediaIds[placeKey] ?? [])];
+        const first = ids.indexOf(a), second = ids.indexOf(b);
+        if (first < 0 || second < 0) return draft;
+        [ids[first], ids[second]] = [ids[second], ids[first]];
+        return { ...draft, mediaIds: { ...draft.mediaIds, [placeKey]: ids },
+          settings: { ...draft.settings, [placeKey]: { ...(draft.settings[placeKey] ?? defaultSetting()), done: false } } };
+      });
+      setCell(to);
+    },
+  });
+
   if (!found || !scene) {
     return (
       <StepFrame title="장면 순서·자막" step={4} stepLabel="편집" onBack={ctx.back} onClose={ctx.close}>
@@ -99,6 +148,7 @@ export function EditStep({ ctx, placeKey }: { ctx: StepCtx; placeKey?: string })
 
   const key = found.place.key;
   const setting = ctx.draft.settings[key] ?? defaultSetting();
+  const transition = setting.transition ?? ctx.draft.transition ?? 'none';
   const split = scene.mode === 'split';
   const media = resolveMedia(ctx.draft, found.place).media;
   const idx = Math.min(clipIndex, scene.clips.length - 1);
@@ -112,7 +162,62 @@ export function EditStep({ ctx, placeKey }: { ctx: StepCtx; placeKey?: string })
     if (!curClip) return;
     patch(ctx, key, { frames: { ...(setting.frames ?? {}), [curClip.itemId]: clampFrame({ ...curClip.frame, ...change }) } });
   };
-  const setCaption = (text: string) => patch(ctx, key, { captions: { ...setting.captions, [captionKey]: text } });
+  const partLength = split ? scene.seconds : scene.clips[idx]?.seconds ?? 1;
+  const partOffset = split ? 0 : scene.clips.slice(0, idx).reduce((sum, clip) => sum+clip.seconds, 0);
+  const captionStyle = ctx.draft.captionStyle ?? captionDefaults(setting.fontId, setting.captionPosition);
+  const lines = boundCaptionLines(setting.captionLines?.[captionKey], partLength) ??
+    [{ text: setting.captions[captionKey] ?? '', from: 0, to: partLength }];
+  const stickers = setting.stickers?.[captionKey] ?? [];
+  const pickedSticker = stickers[activeSticker];
+  const addSticker = (emoji: Sticker['emoji']) => {
+    if (stickers.length >= 3) return;
+    setStickersOpen(false);
+    setRangeTime(null);
+    stopDemo();
+    setDemo(null);
+    setActiveSticker(stickers.length);
+    setDragging(stickers.length);
+    patch(ctx, key, { stickers: { ...setting.stickers, [captionKey]: [...stickers, newSticker(emoji, stickers)] } });
+  };
+  const placeLabel = ctx.draft.placeLabel ?? labelDefaults;
+  const setGlobal = (changes: Partial<typeof ctx.draft>) => ctx.update((draft) => {
+    const settings = { ...draft.settings };
+    for (const { place } of selectedPlaces(draft, ctx.days))
+      settings[place.key] = { ...(settings[place.key] ?? defaultSetting()), done: false };
+    return { ...draft, ...changes, settings };
+  });
+  const setCaptionStyle = (changes: Partial<CaptionStyle>) => setGlobal({ captionStyle: { ...captionStyle, ...changes } });
+  const setCaptionLines = (next: CaptionLine[]) => patch(ctx, key, { captionLines: { ...setting.captionLines, [captionKey]: next } });
+  const setLine = (index: number, changes: Partial<CaptionLine>) => setCaptionLines(lines.map((line, i) => i === index ? { ...line, ...changes } : line));
+  const setSticker = (index: number, changes: Partial<Sticker>) =>
+    patch(ctx, key, { stickers: { ...setting.stickers, [captionKey]: stickers.map((sticker, i) => i === index ? { ...sticker, ...changes } : sticker) } });
+  const jump = (index: number) => {
+    setClipIndex(index); setRangeTime(null); setDragging(null); setOverlayPreview(undefined); setActiveSticker(0);
+  };
+  const copyLater = () => {
+    const changes = copyCaptions(lines, scene.clips.slice(idx + 1), setting.captionLines);
+    setCopyUndo({ place: key, source: captionKey, changes });
+    patch(ctx, key, { captionLines: { ...setting.captionLines, ...Object.fromEntries(changes.map(({ id, applied }) => [id, applied])) } });
+  };
+  const undoCopy = () => {
+    if (copyUndo?.place !== key || copyUndo.source !== captionKey) return;
+    patch(ctx, key, { captionLines: undoCaptionCopy(setting.captionLines, copyUndo.changes) });
+    setCopyUndo(undefined);
+  };
+  const playClip = () => {
+    if (rangeTime !== null) { setRangeTime(null); return; }
+    stopDemo(); setDemo(null); setDragging(null);
+    sceneRequested.current = { started: Date.now(), seconds: partLength };
+    setRangeTime(0);
+  };
+  const presented = overlayPreview && dragging !== null
+    ? dragging === 'caption'
+      ? { ...scene, captionStyle: { ...captionStyle, ...overlayPreview } }
+      : split
+        ? { ...scene, stickers: stickers.map((sticker, i) => i === dragging ? { ...sticker, ...overlayPreview } : sticker) }
+        : { ...scene, clips: scene.clips.map((clip, i) => i === idx
+          ? { ...clip, stickers: stickers.map((sticker, n) => n === dragging ? { ...sticker, ...overlayPreview } : sticker) } : clip) }
+    : scene;
 
   // 사진만 고른 장면에서만 초를 직접 고른다. 분할은 장면 전체 길이, 이어 재생은 사진 한 장의 길이다.
   const photoSec = split ? clampPhotoSec(setting.lengthSec ?? PHOTO_SPLIT_SEC) : clampPhotoSec(setting.photoSec ?? PHOTO_SEQUENCE_SEC);
@@ -154,10 +259,10 @@ export function EditStep({ ctx, placeKey }: { ctx: StepCtx; placeKey?: string })
     else ctx.replace({ step: 'compose' });
   };
 
-  const maxW = Math.min(width, 430) - GUTTER * 2;
-  const previewW = fitWidth(scene.aspect, Math.min(keyboardOpen ? 40 : height < 700 ? 85 : 130, maxW * 0.5), maxW);
   const canvasW = fitWidth(scene.aspect, Math.min(130, maxW * 0.5), maxW);
   const previewScale = previewW / canvasW;
+  const places = selectedPlaces(ctx.draft, ctx.days);
+  const nextPlace = places[places.findIndex(({ place }) => place.key === key)+1];
   const modeLabel = split ? `${scene.clips.length}분할 · 칸 배치 편집 ›` : '이어 재생 · 순서 편집 ›';
   const dateStr = found.day.date.replace(/-/g, '.');
 
@@ -179,8 +284,13 @@ export function EditStep({ ctx, placeKey }: { ctx: StepCtx; placeKey?: string })
         <Heading title={media.length < 2 ? '단일 재생' : modeLabel} />
       </Pressable>}
 
+      {!keyboardOpen && <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
+        <ActionButton label={rangeTime === null ? '▶ 장면 재생' : '장면 정지'} tone="secondary" onPress={playClip} />
+        {!!splitTemplatesFor(media.length).length && <ActionButton label="템플릿 바꾸기" tone="secondary"
+          onPress={() => ctx.go({ step: 'template', placeKey: key, editTool: true })} />}
+      </View>}
       <View style={styles.center}>
-        <View testID="vlog-edit-preview" style={{ width: previewW, height: previewW / aspectOf(scene.aspect).ratio, overflow: 'hidden' }}>
+        <View ref={cellDrag.preview} collapsable={false} {...cellDrag.panHandlers} testID="vlog-edit-preview" style={{ width: previewW, height: previewW / aspectOf(scene.aspect).ratio, overflow: 'hidden' }}>
         <View style={{ width: canvasW, transform: [{ scale: previewScale }], transformOrigin: 'top left' }}>
         {demo ? (
           // 전환 예시: 앞 장면(첫 장면이면 어두운 바탕)에서 이 장면으로 넘어오는 모습
@@ -193,29 +303,43 @@ export function EditStep({ ctx, placeKey }: { ctx: StepCtx; placeKey?: string })
             progress={demo.p}
           />
         ) : (
-          <SceneCanvas scene={scene} width={canvasW} clipIndex={split ? undefined : idx} selectedCell={split ? cell : undefined} onSelectCell={split ? setCell : undefined} />
+          <SceneCanvas scene={presented} width={canvasW} localSec={partOffset + (rangeTime ?? 0)}
+            playing={rangeTime !== null} clipIndex={split ? undefined : idx}
+            selectedCell={split ? cell : undefined} targetCell={cellDrag.target} onBeginCellDrag={cellDrag.begin}
+            onSelectCell={split && dragging === null && rangeTime === null ? setCell : undefined} />
         )}
         </View>
+        {dragging !== null && (dragging === 'caption' || stickers[dragging]) && <OverlayGesture
+          value={dragging === 'caption' ? captionStyle : stickers[dragging]} sticker={dragging !== 'caption'}
+          width={previewW} height={previewW/aspectOf(scene.aspect).ratio} onPreview={setOverlayPreview}
+          onApply={(value) => {
+            if (dragging === 'caption') setCaptionStyle(value);
+            else setSticker(dragging, value);
+          }} />}
         </View>
+        {!keyboardOpen && ctx.history && <View style={{ flexDirection: 'row', gap: 6 }}>
+          <ActionButton label="되돌리기" disabled={!ctx.history.canUndo} tone="secondary" onPress={ctx.history.undo} />
+          <ActionButton label="다시 적용" disabled={!ctx.history.canRedo} tone="secondary" onPress={ctx.history.redo} />
+        </View>}
       </View>
 
       {!keyboardOpen && (split ? (
         <View style={styles.navRow}>
           <Text style={styles.navText}>장면 1 / 1  {scene.seconds}초</Text>
           {media.some((m) => m.item.kind === 'video') ? (
-            <Pressable style={{ minWidth: 48, minHeight: 48, justifyContent: 'center' }} onPress={() => ctx.go({ step: 'length', placeKey: key })} accessibilityRole="button" hitSlop={8}>
+            <Pressable style={{ minWidth: 48, minHeight: 48, justifyContent: 'center' }} onPress={() => ctx.go({ step: 'length', placeKey: key, editTool: true })} accessibilityRole="button" hitSlop={8}>
               <Text style={styles.link}> · 길이 변경 ›</Text>
             </Pressable>
           ) : null}
         </View>
       ) : (
         <View style={styles.navRow}>
-          <Pressable onPress={() => setClipIndex(Math.max(0, idx - 1))} disabled={idx === 0} accessibilityRole="button" hitSlop={8} style={[styles.navButton, idx === 0 && styles.off]}>
+          <Pressable onPress={() => jump(Math.max(0, idx - 1))} disabled={idx === 0} accessibilityRole="button" hitSlop={8} style={[styles.navButton, idx === 0 && styles.off]}>
             <Text style={styles.link}>‹ 이전</Text>
           </Pressable>
           <Text style={styles.navText}>  장면 {idx + 1} / {scene.clips.length}  </Text>
           <Pressable
-            onPress={() => setClipIndex(Math.min(scene.clips.length - 1, idx + 1))}
+            onPress={() => jump(Math.min(scene.clips.length - 1, idx + 1))}
             disabled={idx >= scene.clips.length - 1}
             accessibilityRole="button"
             hitSlop={8}
@@ -226,8 +350,32 @@ export function EditStep({ ctx, placeKey }: { ctx: StepCtx; placeKey?: string })
         </View>
       ))}
 
+      {!keyboardOpen && !split && scene.clips.length > 1 && <ScrollView horizontal style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8 }}>
+        {scene.clips.map((clip, index) => <Pressable key={clip.itemId} accessibilityRole="tab" accessibilityState={{ selected: idx === index }}
+          accessibilityLabel={`장면 ${index + 1}`} onPress={() => jump(index)} style={{ width: 54, height: 48, borderWidth: 2, borderColor: idx === index ? colors.primary : 'transparent' }}>
+          <SafeImage source={clip.image} style={StyleSheet.absoluteFill} />
+        </Pressable>)}
+      </ScrollView>}
+
       <ScrollView ref={settingsScroll} testID="vlog-edit-settings" onLayout={revealCaption} keyboardShouldPersistTaps="handled" style={styles.settings} contentContainerStyle={styles.settingsContent} showsVerticalScrollIndicator={false}>
-      {curVideo ? (
+      {nextPlace && <ActionButton label="다음 장소 편집" tone="secondary" onPress={() => ctx.replace({
+        step: resolveMedia(ctx.draft, nextPlace.place).media.length ? 'edit' : 'media', placeKey: nextPlace.place.key,
+      })} />}
+      {media.some((item) => item.item.kind === 'photo') && <Accordion
+        id="photo-motion" title="사진 움직임" summary={motionOf(setting.motion ?? ctx.draft.motion).label}
+        open={openSec === 'photo-motion'} onToggle={() => toggleSec('photo-motion')}>
+        <View style={styles.transBox}>
+          {MOTIONS.map((motion) => {
+            const selected = (setting.motion ?? ctx.draft.motion ?? 'none') === motion.id;
+            return <Pressable key={motion.id} accessibilityRole="radio" accessibilityState={{ selected }}
+              onPress={() => patch(ctx, key, { motion: motion.id })}
+              style={[styles.transChip, selected && styles.transChipOn]}>
+              <Text style={[styles.transLabel, selected && styles.transLabelOn]}>{motion.label}</Text>
+            </Pressable>;
+          })}
+        </View>
+      </Accordion>}
+      {curVideo ? <>
         <View style={styles.toggleRow}>
           <View style={styles.toggleText}>
             <Text style={styles.label}>동영상 길이</Text>
@@ -236,7 +384,7 @@ export function EditStep({ ctx, placeKey }: { ctx: StepCtx; placeKey?: string })
               {(setting.videoStart[curVideo.item.id] ?? 0) > 0 ? ` · ${setting.videoStart[curVideo.item.id]}초부터` : ''}
             </Text>
             {(curVideo.seconds ?? 0) > curLen ? (
-              <Pressable style={{ minWidth: 48, minHeight: 48, justifyContent: 'center' }} onPress={() => ctx.go({ step: 'trim', placeKey: key, clipId: curVideo.item.id })} accessibilityRole="button" hitSlop={8}>
+              <Pressable style={{ minWidth: 48, minHeight: 48, justifyContent: 'center' }} onPress={() => ctx.go({ step: 'trim', placeKey: key, editTool: true, clipId: curVideo.item.id })} accessibilityRole="button" hitSlop={8}>
                 <Text style={styles.link}>구간 이동 ›</Text>
               </Pressable>
             ) : null}
@@ -251,7 +399,20 @@ export function EditStep({ ctx, placeKey }: { ctx: StepCtx; placeKey?: string })
             </Pressable>
           </View>
         </View>
-      ) : null}
+        <View style={styles.transBox}>
+          <Text style={styles.label}>재생 속도</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+            {VIDEO_SPEEDS.map((speed) => {
+              const selected = (setting.videoSpeed?.[curVideo.item.id] ?? 1) === speed;
+              return <Pressable key={speed} accessibilityRole="radio" accessibilityState={{ selected }}
+                onPress={() => patch(ctx, key, { videoSpeed: { ...setting.videoSpeed, [curVideo.item.id]: speed } })}
+                style={[styles.transChip, selected && styles.transChipOn]}>
+                <Text style={[styles.transLabel, selected && styles.transLabelOn]}>{speed}배</Text>
+              </Pressable>;
+            })}
+          </View>
+        </View>
+      </> : null}
 
       {isPhotoOnly(media) && media.length > 0 ? (
         <View style={styles.toggleRow}>
@@ -347,6 +508,13 @@ export function EditStep({ ctx, placeKey }: { ctx: StepCtx; placeKey?: string })
       <Row label="장소명 표시" value={found.place.place.name}>
         <Switch style={{ minWidth: 48, minHeight: 48 }} value={setting.showPlace} onValueChange={(v) => patch(ctx, key, { showPlace: v })} trackColor={{ true: colors.primary }} accessibilityLabel="장소명 표시" />
       </Row>
+      <VlogChoices label="장소 라벨 위치" value={placeLabel.pos} items={[{id:'top',label:'위'},{id:'bottom',label:'아래'}]} onChange={(pos) => setGlobal({ placeLabel: { ...placeLabel, pos } })} />
+      <VlogChoices label="장소 라벨 배경" value={placeLabel.bg} items={CAPTION_BGS} onChange={(bg) => setGlobal({ placeLabel: { ...placeLabel, bg } })} />
+      <VlogChoices label="장소 라벨 등장" value={placeLabel.anim} items={animationOptions} onChange={(anim) => setGlobal({ placeLabel: { ...placeLabel, anim } })} />
+      <Row label="장소명 앞에 핀 표시" value=""><Switch accessibilityLabel="장소명 앞에 핀 표시" value={placeLabel.pin}
+        onValueChange={(pin) => setGlobal({ placeLabel: { ...placeLabel, pin } })} /></Row>
+      <Row label="장면 시작에만 표시" value=""><Switch accessibilityLabel="장면 시작에만 장소 라벨 표시" value={placeLabel.onlyAtStart}
+        onValueChange={(onlyAtStart) => setGlobal({ placeLabel: { ...placeLabel, onlyAtStart } })} /></Row>
       </Accordion>
 
       <Accordion
@@ -356,29 +524,67 @@ export function EditStep({ ctx, placeKey }: { ctx: StepCtx; placeKey?: string })
         open={openSec === 'caption'}
         onToggle={toggleSec}
         title={split ? '이 장면 자막 (선택) · 분할 화면 전체에 1개' : '이 장면 자막 (선택)'}
-        summary={setting.captions[captionKey]?.trim() || '없음'}
+        summary={lines.find((line) => line.text.trim())?.text || '없음'}
       >
-      <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
-        {(['top', 'center', 'bottom'] as const).map((position) => <Pressable key={position} accessibilityRole="radio" accessibilityLabel={`자막 위치 ${position === 'top' ? '위' : position === 'center' ? '가운데' : '아래'}`} accessibilityState={{ selected: (setting.captionPosition ?? 'bottom') === position }} onPress={() => patch(ctx, key, { captionPosition: position })} style={[styles.transChip, (setting.captionPosition ?? 'bottom') === position && styles.transChipOn]}>
-          <Text>{position === 'top' ? '위' : position === 'center' ? '가운데' : '아래'}</Text>
-        </Pressable>)}
-      </View>
-      <TextInput
-        onFocus={() => { captionFocused.current = true; revealCaption(); }}
-        onBlur={() => { captionFocused.current = false; }}
-        value={setting.captions[captionKey] ?? ''}
-        onChangeText={setCaption}
-        placeholder="자막을 입력하세요"
-        placeholderTextColor={colors.textMuted}
-        maxLength={40}
-        style={styles.input}
-        accessibilityLabel="이 장면 자막"
-      />
+        {lines.map((line, index) => <View key={index} style={{ gap: 3 }}>
+          <TextInput onFocus={() => { captionFocused.current = true; revealCaption(); }}
+            onBlur={() => { captionFocused.current = false; }} value={line.text}
+            onChangeText={(text) => setLine(index, { text })} placeholder={index ? `자막 ${index+1}` : '자막을 입력하세요'}
+            placeholderTextColor={colors.textMuted} maxLength={40} style={styles.input}
+            accessibilityLabel={index === 0 ? '이 장면 자막' : `자막 ${index+1}`} />
+          <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+            <VlogNumber label={`자막 ${index+1} 시작(초)`} value={line.from} min={0} max={Math.max(0, line.to-.1)} precision={2} onChange={(from) => setLine(index, { from })} />
+            <VlogNumber label={`자막 ${index+1} 끝(초)`} value={line.to} min={line.from+.05} max={partLength} precision={2} onChange={(to) => setLine(index, { to })} />
+            {lines.length > 1 && <ActionButton label={`자막 ${index+1} 지우기`} tone="secondary" onPress={() => setCaptionLines(lines.filter((_, i) => i !== index))} />}
+          </View>
+        </View>)}
+        {lines.length < 3 && <ActionButton label="자막 줄 추가" tone="secondary"
+          onPress={() => setCaptionLines(splitCaptionTime([...lines, { text: '', from: 0, to: partLength }], partLength))} />}
+        {lines.length > 1 && <ActionButton label="자막 구간 균등 분할" tone="secondary" onPress={() => setCaptionLines(splitCaptionTime(lines, partLength))} />}
+        {copyUndo?.place === key && copyUndo.source === captionKey
+          ? <ActionButton label="뒤 장면 적용 취소" tone="secondary" onPress={undoCopy} />
+          : !split && idx < scene.clips.length-1 && <ActionButton label="뒤 장면에도 자막 넣기" tone="secondary" onPress={copyLater} />}
+      </Accordion>
+
+      <Accordion id="caption-look" title="자막 모양" summary="위치·크기·색" open={openSec === 'caption-look'} onToggle={toggleSec}>
+        <VlogChoices label="자막 위치" items={[{id:'top',label:'위'},{id:'center',label:'가운데'},{id:'bottom',label:'아래'}] as const}
+          value={captionStyle.y < .25 ? 'top' : captionStyle.y > .7 ? 'bottom' : 'center'}
+          onChange={(position) => setCaptionStyle({ x: .5, y: captionDefaults(setting.fontId, position).y })} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+          <ActionButton label="−2" accessibilityLabel="글자 2px 줄이기" tone="secondary" disabled={captionStyle.px <= 24}
+            onPress={() => setCaptionStyle({ px: Math.max(24, captionStyle.px - 2) })} />
+          <VlogNumber label="자막 크기(px)" value={captionStyle.px} min={24} max={120} onChange={(px) => setCaptionStyle({ px })} />
+          <ActionButton label="+2" accessibilityLabel="글자 2px 늘리기" tone="secondary" disabled={captionStyle.px >= 120}
+            onPress={() => setCaptionStyle({ px: Math.min(120, captionStyle.px + 2) })} />
+        </View>
+        <VlogChoices label="자막 글자색" value={captionStyle.color} items={CAPTION_COLORS} onChange={(color) => setCaptionStyle({ color })} />
+        <VlogChoices label="자막 배경" value={captionStyle.bg} items={CAPTION_BGS} onChange={(bg) => setCaptionStyle({ bg })} />
+        <VlogChoices label="자막 등장" value={captionStyle.anim} items={animationOptions} onChange={(anim) => setCaptionStyle({ anim })} />
+        <ActionButton label={dragging === 'caption' ? '자막 위치 조절 완료' : '미리보기에서 자막 끌기'} tone="secondary"
+          onPress={() => { setRangeTime(null); setDragging(dragging === 'caption' ? null : 'caption'); }} />
+      </Accordion>
+
+      <Accordion id="stickers" title="스티커" summary={`${stickers.length}/3`} open={openSec === 'stickers'} onToggle={toggleSec}>
+        <ActionButton label={`스티커 추가 · ${stickers.length}/3개`} tone="secondary" disabled={stickers.length >= 3} onPress={() => setStickersOpen(true)} />
+        {!!stickers.length && <VlogChoices label="스티커 선택" value={String(activeSticker)}
+          items={stickers.map((sticker, index) => ({ id: String(index), label: `${index+1} ${sticker.emoji}` }))}
+          onChange={(index) => { setActiveSticker(Number(index)); setDragging(null); }} />}
+        {pickedSticker && <>
+          <VlogChoices label="스티커 크기" value={String(pickedSticker.px)} items={STICKER_SIZES}
+            onChange={(id) => setSticker(activeSticker, { px: Number(id) })} />
+          <VlogNumber label="스티커 크기(px)" value={pickedSticker.px} min={24} max={420} onChange={(px) => setSticker(activeSticker, { px })} />
+          <ActionButton label={dragging === activeSticker ? '옮기기 끝내기' : '스티커 옮기기'} tone="secondary"
+            onPress={() => { setRangeTime(null); setDragging(dragging === activeSticker ? null : activeSticker); }} />
+          <ActionButton label="이 스티커 지우기" tone="secondary" onPress={() => {
+            setDragging(null); setActiveSticker(0);
+            patch(ctx, key, { stickers: { ...setting.stickers, [captionKey]: stickers.filter((_, i) => i !== activeSticker) } });
+          }} />
+        </>}
       </Accordion>
 
       <Pressable onPress={() => setFontOpen(true)} accessibilityRole="button" style={styles.fontRow}>
         <Text style={styles.label}>글씨체</Text>
-        <Text style={styles.link}>{fontOf(setting.fontId).label} ›</Text>
+        <Text style={styles.link}>{fontOf(captionStyle.fontId).label} ›</Text>
       </Pressable>
 
       <Accordion
@@ -386,11 +592,11 @@ export function EditStep({ ctx, placeKey }: { ctx: StepCtx; placeKey?: string })
         open={openSec === 'transition'}
         onToggle={toggleSec}
         title="장면 전환 (이 장면이 시작될 때)"
-        summary={TRANSITIONS.find((x) => x.id === (setting.transition ?? 'none'))?.label ?? ''}
+        summary={TRANSITIONS.find((x) => x.id === transition)?.label ?? ''}
       >
         <View style={styles.transRow}>
           {TRANSITIONS.map((tr) => {
-            const on = (setting.transition ?? 'none') === tr.id;
+            const on = transition === tr.id;
             return (
               <Pressable
                 key={tr.id}
@@ -408,11 +614,11 @@ export function EditStep({ ctx, placeKey }: { ctx: StepCtx; placeKey?: string })
             );
           })}
         </View>
-        <Pressable style={{ minWidth: 48, minHeight: 48, justifyContent: 'center' }} onPress={() => playDemo(setting.transition ?? 'none')} disabled={(setting.transition ?? 'none') === 'none'} accessibilityRole="button" hitSlop={8}>
-          <Text style={[styles.link, (setting.transition ?? 'none') === 'none' && styles.off]}>▶ 전환 미리보기 다시 보기</Text>
+        <Pressable style={{ minWidth: 48, minHeight: 48, justifyContent: 'center' }} onPress={() => playDemo(transition)} disabled={transition === 'none'} accessibilityRole="button" hitSlop={8}>
+          <Text style={[styles.link, transition === 'none' && styles.off]}>▶ 전환 미리보기 다시 보기</Text>
         </Pressable>
         <Text style={styles.value}>
-          {TRANSITIONS.find((x) => x.id === (setting.transition ?? 'none'))?.desc}
+          {TRANSITIONS.find((x) => x.id === transition)?.desc}
           {ctx.timeline.scenes[0]?.placeKey === key ? ' · 첫 장면은 앞 장면이 없어 전환이 보이지 않아요.' : ''}
         </Text>
       </Accordion>
@@ -427,17 +633,30 @@ export function EditStep({ ctx, placeKey }: { ctx: StepCtx; placeKey?: string })
       />
       <FontSheet
         visible={fontOpen}
-        current={setting.fontId}
-        sceneText={setting.captions[captionKey] || FONT_SAMPLE}
+        current={captionStyle.fontId}
+        sceneText={lines.find((line) => line.text.trim())?.text || FONT_SAMPLE}
         onClose={() => setFontOpen(false)}
-        onApply={(fontId, all) => {
+        onApply={(fontId) => {
           setFontOpen(false);
-          if (all) {
-            // 프로젝트의 모든 장소에 같은 글씨체를 적용한다. 자막·표시 여부는 그대로 둔다.
-            ctx.update((d) => applyFont(d, selectedPlaces(d, ctx.days).map(({ place }) => place.key), fontId));
-          } else patch(ctx, key, { fontId });
+          ctx.update((draft) => ({
+            ...applyFont(draft, selectedPlaces(draft, ctx.days).map(({ place }) => place.key), fontId),
+            captionStyle: { ...captionStyle, fontId },
+          }));
         }}
       />
+      <Modal visible={stickersOpen} transparent animationType="fade" onRequestClose={() => setStickersOpen(false)}>
+        <Pressable style={styles.backdrop} onPress={() => setStickersOpen(false)} accessibilityLabel="닫기" />
+        <View style={styles.sheetWrap} pointerEvents="box-none">
+          <View style={styles.sheet}>
+            <Text style={styles.sheetTitle}>스티커 고르기 · {stickers.length}/3개</Text>
+            <View style={[styles.transRow, { flexWrap: 'wrap' }]}>{STICKERS.map((emoji) => <Pressable key={emoji} accessibilityRole="button"
+              accessibilityLabel={`${emoji} 스티커 추가`} disabled={stickers.length >= 3} onPress={() => addSticker(emoji)}
+              style={[styles.transChip, { minWidth: 48, minHeight: 48, justifyContent: 'center', alignItems: 'center' }]}>
+              <Text style={{ fontSize: 24 }}>{emoji}</Text>
+            </Pressable>)}</View>
+          </View>
+        </View>
+      </Modal>
     </StepFrame>
   );
 }
@@ -535,7 +754,7 @@ function OrderSheet({
   );
 }
 
-/** 글씨체를 미리 보고 고르는 하단 시트. 기본 적용 범위는 현재 장면이다. */
+/** 영상 전체에 적용할 글씨체를 고르고 현재 글씨체와 비교한다. */
 function FontSheet({
   visible,
   current,
@@ -547,21 +766,26 @@ function FontSheet({
   current: FontId;
   sceneText: string;
   onClose: () => void;
-  onApply: (font: FontId, all: boolean) => void;
+  onApply: (font: FontId) => void;
 }) {
   const [picked, setPicked] = useState<FontId>(current);
-  const [all, setAll] = useState(false);
+  const [group, setGroup] = useState(fontGroup(current));
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} onShow={() => setPicked(current)}>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} onShow={() => { setPicked(current); setGroup(fontGroup(current)); }}>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="닫기" />
       <View style={styles.sheetWrap} pointerEvents="box-none">
         <View style={styles.sheet}>
           <Text style={styles.sheetTitle}>자막 글씨체</Text>
-          <Text style={styles.value}>선택한 글씨체를 영상에서 확인해 보세요.</Text>
-          <View style={styles.sample}>
-            <Text style={[styles.sampleText, fontOf(picked).style]}>{sceneText}</Text>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {([{ id: current, label: '지금' }, { id: picked, label: '바꾼 뒤' }]).map(({ id, label }) => <View key={label} style={{ flex: 1 }}>
+              <Text style={styles.value}>{label} · {fontOf(id).label}</Text>
+              <View style={styles.sample}>
+                <Text style={[styles.sampleText, fontOf(id).style]}>{sceneText}</Text>
+              </View>
+            </View>)}
           </View>
-          {FONTS.map((f) => (
+          <VlogChoices label="글씨체 묶음" value={group} items={FONT_GROUPS.map((id) => ({ id, label: id }))} onChange={setGroup} />
+          <ScrollView key={group} style={{ maxHeight: 250 }}>{FONTS.filter((f) => fontGroup(f.id) === group).map((f) => (
             <Pressable
               key={f.id}
               onPress={() => setPicked(f.id)}
@@ -574,12 +798,8 @@ function FontSheet({
               </Text>
               <Text style={styles.fontMark}>{picked === f.id ? '✓' : '○'}</Text>
             </Pressable>
-          ))}
-          <View style={styles.toggleRow}>
-            <Text style={styles.label}>모든 장면에 적용</Text>
-            <Switch style={{ minWidth: 48, minHeight: 48 }} value={all} onValueChange={setAll} trackColor={{ true: colors.primary }} accessibilityLabel="모든 장면에 적용" />
-          </View>
-          <ActionButton label={all ? '모든 장면에 적용' : '현재 장면에 적용'} onPress={() => onApply(picked, all)} />
+          ))}</ScrollView>
+          <ActionButton label="모든 장면에 적용" onPress={() => onApply(picked)} />
         </View>
       </View>
     </Modal>

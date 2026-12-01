@@ -166,13 +166,14 @@ export async function clearLocalAccount(userId: string) {
  * screen keeps an apply button) and null when the picker was cancelled.
  */
 export async function uploadAndApplyImage(
-  target: { kind: 'cover'; groupId: string } | { kind: 'avatar' },
+  target: { kind: 'cover'; groupId: string } | { kind: 'avatar' }
+    | { kind: 'scheduleCover'; scheduleId: string; expectedVersion: number },
 ) {
   const picked = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ['images'],
     allowsMultipleSelection: false,
     allowsEditing: true,
-    aspect: target.kind === 'cover' ? [4, 3] : [1, 1],
+    aspect: target.kind === 'scheduleCover' ? [16, 9] : target.kind === 'cover' ? [4, 3] : [1, 1],
     quality: 1,
   });
   if (picked.canceled || !picked.assets[0]) return null;
@@ -189,7 +190,8 @@ export async function uploadAndApplyImage(
     file: { name: file.name, mime: file.mime, declaredBytes: file.declaredBytes, fingerprint: file.fingerprint },
   };
   const task = await api(
-    target.kind === 'cover' ? `/groups/${target.groupId}/cover-uploads` : '/me/avatar-uploads',
+    target.kind === 'cover' ? `/groups/${target.groupId}/cover-uploads`
+      : target.kind === 'scheduleCover' ? `/schedules/${target.scheduleId}/cover-uploads` : '/me/avatar-uploads',
     body,
   );
   await enqueueTask(task, file);
@@ -205,6 +207,10 @@ export async function uploadAndApplyImage(
       await awaitOperation(
         await api(`/groups/${g.id}`, { coverAssetId: current.coverAssetId, expectedVersion: g.version }, 'PATCH'),
       );
+    } else if (target.kind === 'scheduleCover') {
+      await api(`/schedules/${target.scheduleId}/cover`, {
+        coverAssetId: current.coverAssetId, expectedVersion: target.expectedVersion,
+      }, 'PATCH');
     } else {
       const profile = await api('/me/profile');
       await awaitOperation(

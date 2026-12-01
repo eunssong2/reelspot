@@ -358,8 +358,9 @@ export function ClearableInput({
   limit,
   helper,
   normalizedCount = false,
+  clearLabel = '입력 지우기',
   ...props
-}: TextInputProps & { value: string; onChangeText: (v: string) => void; limit: number; helper?: string; normalizedCount?: boolean }) {
+}: TextInputProps & { value: string; onChangeText: (v: string) => void; limit: number; helper?: string; normalizedCount?: boolean; clearLabel?: string }) {
   const count = [...new Intl.Segmenter('ko', { granularity: 'grapheme' }).segment(normalizedCount ? value.normalize('NFC').trim() : value)].length;
   return (
     <View style={{ marginBottom: 18 }}>
@@ -374,7 +375,7 @@ export function ClearableInput({
         {!!value && props.editable !== false && (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="입력 지우기"
+            accessibilityLabel={clearLabel}
             onPress={() => onChangeText('')}
             style={{
               width: 48,

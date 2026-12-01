@@ -186,7 +186,8 @@ export default function Uploads() {
           )}
           {t.coverAssetId &&
             t.state === 'complete' &&
-            t === tasks.find((x) => x.coverGroupId === t.coverGroupId) && (
+            !t.coverScheduleId &&
+            t === tasks.find((x) => x.coverGroupId === t.coverGroupId && !x.coverScheduleId) && (
               <Button
                 onPress={() =>
                   a.run(async () => {
@@ -203,6 +204,15 @@ export default function Uploads() {
                 이 사진을 모임 대표 사진으로 적용
               </Button>
             )}
+          {t.coverScheduleId && t.coverAssetId && t.state === 'complete' && (
+            <Button onPress={() => a.run(async () => {
+              const { schedule } = await api(`/schedules/${t.coverScheduleId}`);
+              await api(`/schedules/${schedule.id}/cover`, {
+                coverAssetId: t.coverAssetId, expectedVersion: schedule.version,
+              }, 'PATCH');
+              router.replace({ pathname: '/schedule/summary', params: { id: schedule.id } });
+            })}>이 사진을 일정 배경으로 적용</Button>
+          )}
           {t.avatarAssetId &&
             t.state === 'complete' &&
             t === tasks.find((x) => x.avatarUserId) && (

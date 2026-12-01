@@ -1,3 +1,4 @@
+import { TEMPLATE_GROUPS, templateGroup, type TemplateGroupId } from './types';
 import { useState } from 'react';
 import { LayoutChangeEvent, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
@@ -48,6 +49,7 @@ export function TemplateStep({ ctx, placeKey }: { ctx: StepCtx; placeKey?: strin
   const templates = splitTemplatesFor(n, aspect.id);
   const current = effectiveMode(setting, n) === 'split' ? (setting.templateId ?? 'seq') : 'seq';
   const [choice, setChoice] = useState<string>(current);
+  const [category, setCategory] = useState<TemplateGroupId | null>(null);
 
   if (!found || n === 0) {
     return (
@@ -68,6 +70,7 @@ export function TemplateStep({ ctx, placeKey }: { ctx: StepCtx; placeKey?: strin
     const maximum = commonLength(media);
     const splitPatch = maximum === undefined ? {} : resizeSplit(splitSetting, media, splitLength(media, splitSetting), maximum);
     patchSetting(ctx, found.place.key, split ? { mode: 'split', templateId: choice, ...splitPatch } : { mode: 'sequence', templateId: undefined, lengthSec: undefined, photoSec: undefined });
+    if (ctx.returnToEdit) { ctx.back(); return; }
     if (split && needsLengthStep(media.filter((m) => m.item.kind === 'video').map((m) => m.seconds ?? 0))) {
       ctx.go({ step: 'length', placeKey: found.place.key });
     } else {
@@ -92,7 +95,14 @@ export function TemplateStep({ ctx, placeKey }: { ctx: StepCtx; placeKey?: strin
           {[photos ? `사진 ${photos}` : '', n - photos ? `동영상 ${n - photos}` : ''].filter(Boolean).join(' · ')} 선택 · 변경 ›
         </Text>
       </Pressable>
-      <Text style={styles.sub}>이어 재생 또는 {n}분할 중 선택하세요.</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {[{ id: null, label: '전체' }, ...TEMPLATE_GROUPS].map((group) => (
+          <Pressable key={group.label} accessibilityRole="tab" accessibilityState={{ selected: category === group.id }}
+            onPress={() => setCategory(group.id)} style={{ minHeight: 48, justifyContent: 'center', paddingHorizontal: 8 }}>
+            <Text style={{ color: category === group.id ? colors.primary : colors.text }}>{group.label}</Text>
+          </Pressable>
+        ))}
+      </View>
 
       <View style={styles.grid}>
         <Option
@@ -108,7 +118,7 @@ export function TemplateStep({ ctx, placeKey }: { ctx: StepCtx; placeKey?: strin
             </View>
           }
         />
-        {templates.map((t) => (
+        {templates.filter((template) => !category || templateGroup(template) === category).map((t) => (
           <Option
             key={t.id}
             width={card}
@@ -116,7 +126,7 @@ export function TemplateStep({ ctx, placeKey }: { ctx: StepCtx; placeKey?: strin
             label={`${n}분할 · ${t.label}`}
             desc="같은 화면에서 동시 재생"
             onPress={() => setChoice(t.id)}
-            preview={<LayoutThumb rects={t.rects} images={images} width={thumbW} ratio={aspect.ratio} />}
+            preview={<LayoutThumb rects={t.rects} template={t} images={images} width={thumbW} ratio={aspect.ratio} />}
           />
         ))}
       </View>
@@ -193,7 +203,7 @@ export function LengthStep({ ctx, placeKey }: { ctx: StepCtx; placeKey?: string 
       onBack={ctx.back}
       onClose={ctx.close}
       toast={ctx.toastMessage}
-      footer={<FooterButtons label="구간 확인" onPress={() => ctx.go({ step: 'edit', placeKey: found.place.key })} />}
+      footer={<FooterButtons label="구간 확인" onPress={() => ctx.returnToEdit ? ctx.back() : ctx.go({ step: 'edit', placeKey: found.place.key })} />}
     >
       <Heading title={`${media.length}분할 · 사진 ${media.length - videos.length} / 동영상 ${videos.length}`} />
       <View style={styles.center}>
@@ -213,7 +223,7 @@ export function LengthStep({ ctx, placeKey }: { ctx: StepCtx; placeKey?: string 
               영상 {String.fromCharCode(65 + i)}  원본 {orig}초   사용 {mmss(start)}~{mmss(start + len)}
             </Text>
             {orig > len ? (
-              <Pressable style={{ minWidth: 48, minHeight: 48, justifyContent: 'center' }} onPress={() => ctx.go({ step: 'trim', placeKey: found.place.key, clipId: m.item.id })} accessibilityRole="button" hitSlop={8}>
+              <Pressable style={{ minWidth: 48, minHeight: 48, justifyContent: 'center' }} onPress={() => ctx.go({ step: 'trim', placeKey: found.place.key, editTool: ctx.returnToEdit, clipId: m.item.id })} accessibilityRole="button" hitSlop={8}>
                 <Text style={styles.link}>구간 이동 ›</Text>
               </Pressable>
             ) : null}

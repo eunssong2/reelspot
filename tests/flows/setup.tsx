@@ -57,4 +57,10 @@ vi.mock('../../src/lib/unsaved', () => ({ useUnsavedChanges: () => (fn: any) => 
 vi.mock('react-native-safe-area-context', () => ({ SafeAreaView: ({ children }: any) => <safe>{children}</safe> }));
 vi.mock('react-native-webview', () => ({ WebView: (props: any) => <webview {...props} /> }));
 vi.mock('expo-video', () => ({ useVideoPlayer: () => ({ play() {} }), VideoView: () => null }));
+vi.mock('expo', () => ({ useEvent: (_player: unknown, _name: string, initial: unknown) => initial }));
+vi.mock('../../src/vlog/musicTracks', () => ({
+  MUSIC_MOODS: ['잔잔'],
+  MUSIC_TRACKS: [{ id: 'calm', label: '잔잔한 오후', mood: '잔잔', source: 1 }],
+  musicLabel: (id?: string) => id === 'calm' ? '잔잔한 오후' : '없음',
+}));
 beforeEach(() => { fixtures.storage.clear(); fixtures.userId = 'user'; fixtures.counter = 0; fixtures.api.mockReset(); fixtures.camera.mockReset(); fixtures.album.mockReset(); fixtures.source.mockReset(); fixtures.queue.mockReset(); AppState.clear(); setFocused(true); setParams({}); vi.clearAllMocks(); });

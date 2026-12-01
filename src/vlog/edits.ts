@@ -1,4 +1,26 @@
-import { defaultSetting, type CropRect, type FontId, type PlaceSetting, type VlogDraft, type VlogMedia } from './model';
+import { boundCaptionLines, type CaptionLine } from './appearance';
+import { defaultSetting, type CropRect, type FontId, type PlaceSetting, type TimelineClip, type VlogDraft, type VlogMedia } from './model';
+
+export type CaptionCopy = { id: string; original?: CaptionLine[]; applied: CaptionLine[] };
+
+export function copyCaptions(lines: CaptionLine[], targets: Pick<TimelineClip, 'itemId' | 'seconds'>[], captions: PlaceSetting['captionLines']) {
+  return targets.map(({ itemId, seconds }): CaptionCopy => ({
+    id: itemId,
+    original: captions?.[itemId],
+    applied: boundCaptionLines(lines, seconds) ?? [],
+  }));
+}
+
+export function undoCaptionCopy(captions: PlaceSetting['captionLines'], changes: CaptionCopy[]) {
+  const next = { ...captions };
+  for (const { id, original, applied } of changes) {
+    // Direct edits replace the array. Restore only the value written by this copy.
+    if (next[id] !== applied) continue;
+    if (original === undefined) delete next[id];
+    else next[id] = original;
+  }
+  return next;
+}
 
 export function cropMedia(draft: VlogDraft, placeKey: string, mediaId: string, crop?: CropRect): VlogDraft {
   const previous = draft.settings[placeKey] ?? defaultSetting();

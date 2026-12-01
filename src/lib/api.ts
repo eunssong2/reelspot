@@ -58,6 +58,10 @@ export const coverSource = (groupId: string, version?: number) => [
     headers: { Authorization: `Bearer ${session?.accessToken}` },
   },
 ];
+export const scheduleCoverSource = (scheduleId: string, version: number) => [{
+  uri: `${API}/v1/schedules/${scheduleId}/cover#v=${version}`,
+  headers: { Authorization: `Bearer ${session?.accessToken}` },
+}];
 export const avatarSource = (userId: string, version: number) => [
   {
     uri: `${API}/v1/users/${userId}/avatar?v=${version}`,

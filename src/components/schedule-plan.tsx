@@ -14,9 +14,13 @@ export function DateTabs({
 }) {
   const ref = useRef<ScrollView>(null);
   const [width, setWidth] = useState(344);
-  const tabWidth = (width - 24) / 4;
+  const visibleTabs = Math.max(1, Math.min(days.length, 4));
+  const tabWidth = (width - 8 * (visibleTabs - 1)) / visibleTabs;
   const index = days.findIndex((d) => d.date === date);
-  useEffect(() => { ref.current?.scrollTo({ x: Math.max(0, index) * (tabWidth + 8), animated: true }); }, [index, tabWidth]);
+  useEffect(() => {
+    const firstVisible = Math.min(Math.max(index - 1, 0), Math.max(days.length - visibleTabs, 0));
+    ref.current?.scrollTo({ x: firstVisible * (tabWidth + 8), animated: true });
+  }, [index, tabWidth, days.length, visibleTabs]);
   if (days.length <= 1) return null;
   return (
     <ScrollView

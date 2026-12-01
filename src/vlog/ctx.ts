@@ -19,6 +19,7 @@ export interface Cursor {
   step: StepName;
   placeKey?: string;
   clipId?: string;
+  editTool?: boolean;
 }
 
 /** 모든 단계 화면이 받는 공통 값. */
@@ -41,6 +42,8 @@ export interface StepCtx {
   toast: (message: string) => void;
   toastMessage: string | null;
   revalidate: () => Promise<void>;
+  returnToEdit?: boolean;
+  history?: { undo: () => void; redo: () => void; canUndo: boolean; canRedo: boolean };
 }
 
 export interface Located {

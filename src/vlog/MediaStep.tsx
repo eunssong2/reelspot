@@ -1,7 +1,9 @@
+import { runQuickBuild } from './quick';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { MediaViewerModal, type ViewerTarget } from './ui/MediaViewerModal';
+import { ActionButton } from './ui/FormParts';
 import { SafeImage } from './ui/SafeImage';
 import { colors, GUTTER, radius } from './tokens';
 import { shortDotDateLabel } from './date';
@@ -90,7 +92,7 @@ export function MediaStep({ ctx, placeKey }: { ctx: StepCtx; placeKey?: string }
 
   const next = () => {
     if (n === 0) return ctx.toast('이 장소에서 기록을 한 개 이상 골라 주세요');
-    const hasSplit = splitTemplatesFor(n).length > 0;
+    const hasSplit = n > 1 && splitTemplatesFor(n).length > 0;
     ctx.go({ step: hasSplit ? 'template' : 'edit', placeKey: place.key });
   };
 
@@ -109,6 +111,7 @@ export function MediaStep({ ctx, placeKey }: { ctx: StepCtx; placeKey?: string }
             {n > 0 ? `사진 ${photos} · 동영상 ${n - photos} 선택` : '사진이나 동영상을 골라 주세요'}
           </Text>
           <FooterButtons label={n > 0 ? `${n}개로 템플릿 선택` : '기록을 선택해 주세요'} disabled={n === 0} onPress={next} />
+          <ActionButton label="⚡ 기본 설정으로 바로 만들기" tone="secondary" onPress={() => runQuickBuild(ctx)} />
         </View>
       }
     >

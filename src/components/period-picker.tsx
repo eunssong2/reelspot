@@ -10,20 +10,24 @@ export type DayChip = { text: string; cancelled: boolean };
 export function MonthGrid({
   month,
   selected,
+  selectedDates,
   start,
   end,
   onSelect,
   labels,
+  markers,
   disabledDates,
   fadedAfter,
 }: {
   month: string;
   selected?: string;
+  selectedDates?: ReadonlySet<string>;
   start?: string;
   end?: string;
   onSelect: (date: string) => void;
   /** One label per date (the group calendar shows a single day title per date). */
   labels?: Record<string, DayChip>;
+  markers?: Record<string, { color: string; cancelled: boolean }[]>;
   /** Dates that cannot be picked (held by another schedule); shown faded. */
   disabledDates?: Set<string>;
   /** Dates after this one are shown faded but stay tappable so the limit can be explained. */
@@ -47,9 +51,10 @@ export function MonthGrid({
       ))}
       {monthDays(month).map((date) => {
         const chip = labels?.[date],
+          dots = markers?.[date] ?? [],
           off = disabledDates?.has(date) ?? false,
           inside = date.startsWith(month) && !(fadedAfter && date > fadedAfter);
-        const chosen = date === selected || date === start || date === end,
+        const chosen = date === selected || date === start || date === end || selectedDates?.has(date) === true,
           between = !!start && !!end && date > start && date < end;
         return (
           <Pressable
@@ -61,7 +66,7 @@ export function MonthGrid({
             onPress={() => onSelect(date)}
             style={{
               width: '14.2857%',
-              minHeight: labels ? 76 : 48,
+              minHeight: markers ? 58 : labels ? 76 : 48,
               paddingVertical: 3,
               paddingHorizontal: 2,
               backgroundColor: between ? colors.sage : 'transparent',
@@ -94,7 +99,13 @@ export function MonthGrid({
             >
               {Number(date.slice(-2))}
             </Text>
-            {chip && (
+            {markers && dots.length > 0 ? (
+              <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 3, marginTop: 4 }}>
+                {dots.slice(0, 3).map((dot, index) => <View key={index}
+                  style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: dot.color, opacity: dot.cancelled ? 0.35 : 1 }} />)}
+                {dots.length > 3 && <Text style={{ color: colors.muted, fontSize: 10 }}>+{dots.length - 3}</Text>}
+              </View>
+            ) : !markers && chip && (
               <Text
                 numberOfLines={1}
                 style={{

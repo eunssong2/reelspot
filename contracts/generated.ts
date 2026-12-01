@@ -433,7 +433,7 @@ export interface paths {
         };
         /**
          * groupId, query?, category, bounds?, sort, center?, page? → places[<=15], provider:kakao, region:서울특별시, excludedOutsideSeoul, page, isEnd, searchContext{radiusMeters:2000|null}
-         * @description 권한: member-context. 도메인 오류: PROVIDER_UNAVAILABLE VALIDATION_ERROR. 요청/응답의 실제 처리 규칙은 03 API 연동 설계.docx와 04 업무 흐름 상태 설계.docx를 함께 적용한다. F09: 무료 쿼터와 유료 사용 OFF를 확인한 환경에서만 외부 검색을 제공한다. 무료 한도 소진 시 검색을 중단하며 직접 등록은 유지된다.
+         * @description 권한: member-context. 도메인 오류: PROVIDER_UNAVAILABLE VALIDATION_ERROR. 요청/응답의 실제 처리 규칙은 03 API 연동 설계.docx와 04 업무 흐름 상태 설계.docx를 함께 적용한다. F09: 카카오 REST 키로 검색한다. 카카오가 한도 초과를 반환하면 검색을 중단하며 직접 등록은 유지된다.
          */
         get: operations["placesSearch"];
         put?: never;
@@ -1480,6 +1480,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/schedules/{scheduleId}/days": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 기존 일정에 개별 날짜 추가
+         * @description 현재 방장이 선택한 날짜만 일괄 추가한다. 기존 일차·방문·기록·고정 보관 기한을 유지한다. 도메인 오류: SCHEDULE_DATE_TAKEN SCHEDULE_DAY_LIMIT SCHEDULE_CANCELLED VERSION_CONFLICT EXPIRED.
+         */
+        post: operations["scheduleDaysAdd"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/groups/{groupId}/invites/current": {
         parameters: {
             query?: never;
@@ -1661,6 +1681,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/schedules/{scheduleId}/cover-uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 일정 배경 사진 접수 (현재 방장)
+         * @description 일정 배경 사진 접수 (현재 방장)
+         */
+        post: operations["scheduleCoverPrepare"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/schedules/{scheduleId}/cover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 일정 배경 사진 열기 (현재 참여자)
+         * @description 일정 배경 사진 열기 (현재 참여자)
+         */
+        get: operations["scheduleCoverStream"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * 일정 배경 사진 적용 또는 기본 이미지 복원 (현재 방장)
+         * @description 일정 배경 사진 적용 또는 기본 이미지 복원 (현재 방장)
+         */
+        patch: operations["scheduleCoverUpdate"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1781,6 +1845,8 @@ export interface components {
             coverAssetId: string | null;
             avatarAssetId?: string | null;
             selectionIndex: number | null;
+            /** Format: uuid */
+            coverScheduleId?: string;
         } & (unknown & unknown & unknown & unknown & unknown)) & ({
             /** @constant */
             targetType?: "record";
@@ -1795,7 +1861,7 @@ export interface components {
             /** Format: uuid */
             operationId: string;
             /** @enum {string} */
-            kind: "group_create" | "group_update" | "profile_patch" | "schedule_create" | "schedule_update" | "plan_update" | "day_update" | "metadata_change" | "media_commit" | "media_delete" | "account_delete" | "group_close" | "onboarding" | "visit_create" | "visit_update";
+            kind: "group_create" | "group_update" | "profile_patch" | "schedule_create" | "schedule_update" | "plan_update" | "day_update" | "metadata_change" | "media_commit" | "media_delete" | "account_delete" | "group_close" | "schedule_days_add" | "onboarding" | "visit_create" | "visit_update";
             /** @enum {string} */
             state: "pending" | "review" | "succeeded" | "failed";
             result: (components["schemas"]["GroupCreateResult"] | components["schemas"]["Group"] | components["schemas"]["Profile"] | components["schemas"]["Schedule"] | components["schemas"]["Schedule"] | components["schemas"]["PlanResult"] | components["schemas"]["DayChangeResult"] | components["schemas"]["MetadataChangeResult"] | components["schemas"]["MediaCommitResult"] | components["schemas"]["DeleteResult"] | components["schemas"]["AccountDeleteResult"] | components["schemas"]["GroupCloseResult"] | Record<string, never> | components["schemas"]["Visit"] | components["schemas"]["VisitDetail"]) | null;
@@ -1809,9 +1875,10 @@ export interface components {
             ownerUserId: string;
             /** @enum {string} */
             status: "active" | "closed";
+            /** @description 실제 활성 참여자 수. 정원 변경 전에 참여한 인원은 기존 멤버십을 유지한다. */
             activeCount: number;
             /** @constant */
-            capacity: 15;
+            capacity: 10;
             /** Format: date-time */
             activityAt: string;
             version: number;
@@ -1871,6 +1938,8 @@ export interface components {
             version: number;
             /** @description 달력 응답에서 포함. 일정 상세는 최상위 days[] */
             days?: components["schemas"]["ScheduleDay"][];
+            /** Format: uuid */
+            coverAssetId?: string | null;
         };
         /** @description 일정의 하루. dayNo는 날짜순 1부터(취소된 날 포함), 이동·삭제 시 다시 매긴다. 같은 모임에서 활성 일정의 활성 일차는 날짜마다 하나뿐이다. 앱 기본 표시 제목: 여러 날 `{dayNo}일차 · {일정명}`, 하루 `{일정명}`. */
         ScheduleDay: {
@@ -4066,6 +4135,8 @@ export interface operations {
                             visitLimit: 15;
                             version: number;
                             outsideRange?: boolean;
+                            photoCount?: number;
+                            videoCount?: number;
                         }[];
                         version: number;
                     };
@@ -5097,7 +5168,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description 요청률 제한 서버 일·월 한도 또는 카카오 무료 한도(공급자 400/-10 또는 429)는 PROVIDER_QUOTA_EXCEEDED. */
+            /** @description 요청률 제한 카카오 한도 초과(공급자 400/-10, 400/-11 또는 429) 및 확인 전 차단은 PROVIDER_QUOTA_EXCEEDED. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -5106,7 +5177,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description 공급자/서비스 일시 장애 무료 운영을 확인하기 전에는 PLACE_SEARCH_NOT_ENABLED. */
+            /** @description 공급자/서비스 일시 장애 운영 REST 키 미설정 또는 공급자 장애는 PROVIDER_UNAVAILABLE. */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -7327,6 +7398,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         invites: components["schemas"]["Invitation"][];
+                        rotationPaused: boolean;
                     };
                 };
             };
@@ -11617,6 +11689,118 @@ export interface operations {
             };
         };
     };
+    scheduleDaysAdd: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expectedVersion: number;
+                    dates: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description DayChangeResult{schedule,days[]} or operation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DayChangeResult"];
+                };
+            };
+            /** @description 입력/규격 오류 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description 인증 만료/재인증 필요 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description 권한/참여/차단/운영 제한 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description 대상 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description 버전/상태/멱등본문 충돌 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description 삭제/만료/종료 */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description 파일 크기 초과 */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description 요청률 제한 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description 공급자/서비스 일시 장애 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     inviteCurrent: {
         parameters: {
             query?: never;
@@ -11630,7 +11814,10 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": Record<string, never>;
+                "application/json": {
+                    /** @description 자동 호출은 true. 일시 중지 상태에서는 409 INVITE_ROTATION_PAUSED. 명시적인 재개는 이전과 같이 생략한다. */
+                    automatic?: boolean;
+                };
             };
         };
         responses: {
@@ -11679,7 +11866,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description 버전/상태/멱등본문 충돌 */
+            /** @description 버전/상태/멱등본문 충돌 자동 발급 일시 중지 시 INVITE_ROTATION_PAUSED. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -12008,6 +12195,263 @@ export interface operations {
                     "application/json": {
                         scheduleIds: string[];
                     };
+                };
+            };
+        };
+    };
+    scheduleCoverPrepare: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    file: {
+                        name: string;
+                        mime: string;
+                        declaredBytes: number;
+                        fingerprint: string;
+                        width?: number;
+                        height?: number;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description UploadTask {targetType:cover,coverGroupId,transport:UploadTransport|null} */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadTask"];
+                };
+            };
+            /** @description 입력/규격 오류 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description 인증 만료/재인증 필요 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description 권한/참여/차단/운영 제한 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description 대상 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description 버전/상태/멱등본문 충돌 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description 삭제/만료/종료 */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description 파일 크기 초과 */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description 요청률 제한 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description 공급자/서비스 일시 장애 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    scheduleCoverStream: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 참여자에게 제공하는 위치 제거 대표 사진 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+        };
+    };
+    scheduleCoverUpdate: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expectedVersion: number;
+                    /** Format: uuid */
+                    coverAssetId: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description group or operation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        coverAssetId: string | null;
+                        version: number;
+                    };
+                };
+            };
+            /** @description 입력/규격 오류 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description 인증 만료/재인증 필요 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description 권한/참여/차단/운영 제한 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description 대상 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description 버전/상태/멱등본문 충돌 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description 삭제/만료/종료 */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description 파일 크기 초과 */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description 요청률 제한 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description 공급자/서비스 일시 장애 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };

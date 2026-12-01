@@ -17,8 +17,9 @@ export default function Operations() {
     for (const operationId of ids) {
       try {
         result.push(await api(`/operations/${operationId}`));
-      } catch {
-        result.push({ operationId, state: 'unknown' });
+      } catch (error) {
+        const unavailable = error instanceof ApiError && ['FORBIDDEN', 'NOT_FOUND', 'ACCESS_REVOKED'].includes(error.code);
+        result.push({ operationId, state: unavailable ? 'unavailable' : 'unknown' });
       }
     }
     setItems(result);
@@ -37,11 +38,14 @@ export default function Operations() {
                 review: '운영 검토 중',
                 succeeded: '완료',
                 failed: '실패',
+                unavailable: '조회할 수 없는 요청',
                 unknown: '결과 확인 필요',
               } as Record<string, string>
             )[item.state] ?? item.state}
           </H>
           <P>요청 번호 {item.operationId}</P>
+          {item.state === 'unknown' && <P>결과를 읽지 못했어요. 결과 새로고침으로 같은 요청을 다시 확인하세요.</P>}
+          {item.state === 'unavailable' && <P>서버에서 이 요청의 결과를 확인할 수 없어요. 요청 번호로 문의할 수 있어요.</P>}
           {item.itemErrors?.map((e: any, i: number) => (
             <P key={i}>{new ApiError(e.code).message}</P>
           ))}

@@ -228,6 +228,7 @@ export default function Onboard() {
       </View>
       <ClearableInput
         accessibilityLabel="표시명"
+        clearLabel="이름 지우기"
         limit={20}
         helper="중복 표시명도 사용할 수 있어요. 최대 20자"
         placeholder="사용하실 이름을 적어주세요"

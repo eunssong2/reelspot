@@ -2,6 +2,7 @@ import { useFocusLoad } from '../../lib/effects';
 import React, { useState, useRef } from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { DateTabs, DayTimeline } from '../../components/schedule-plan';
+import { AddScheduleDays } from '../../components/add-schedule-days';
 import { useLocalSearchParams, router } from 'expo-router';
 import { api, ApiError, getGroup, awaitOperation } from '../../lib/api';
 import { todayInSeoul } from '../../lib/preferences';
@@ -15,6 +16,7 @@ import { Records } from '../../components/records';
 import { TimeEditModal } from '../../components/time-edit-modal';
 import { UploadSheet } from '../../components/upload-sheet';
 import { useCandidateExit } from '../../components/candidate-exit';
+import { useAppToast } from '../../components/toast-provider';
 import {
   Screen,
   Button,
@@ -33,7 +35,7 @@ import {
  * `date` picks the day; tabs list active days of every schedule in the group.
  */
 export default function Schedule() {
-  const { id, date: dateParam, recordVisit, openUpload } = useLocalSearchParams<{ id: string; date?: string; recordVisit?: string; openUpload?: string }>(),
+  const { id, date: dateParam, recordVisit, openUpload, scope } = useLocalSearchParams<{ id: string; date?: string; recordVisit?: string; openUpload?: string; scope?: string }>(),
     { session } = useAccount(),
     [detail, setDetail] = useState<any>(null),
     [expired, setExpired] = useState(false),
@@ -58,6 +60,8 @@ export default function Schedule() {
     [counts, setCounts] = useState<any>(null),
     [dateInput, setDateInput] = useState('');
   const { view, order } = options;
+  const toast = useAppToast();
+  const [scheduleRevision, setScheduleRevision] = useState(0);
   const setView = (view: string) => setOptions({ ...options, view });
   const setOrder = (order: string) => setOptions({ ...options, order });
   const [menu, setMenu] = useState(false),
@@ -144,7 +148,7 @@ export default function Schedule() {
     return () => {
       live = false;
     };
-  }, [id, view, order, recordDate, visitId, unassigned, outside, tab]);
+  }, [id, view, order, recordDate, visitId, unassigned, outside, tab, scheduleRevision]);
   const ownDays = detail ? ((Array.isArray(detail.days) ? detail.days : scheduleDayList(detail.schedule)) as any[]) : [];
   const day = ownDays.find((x) => x.date === date);
   const plan = detail?.plan.find((p: any) => p.date === date);
@@ -153,7 +157,7 @@ export default function Schedule() {
   const dayActive = scheduleActive && day?.status === 'active' && detail?.writable;
   // Tabs: every active day in the group; this schedule's days stand in until the calendar loads.
   const tabs = (
-    groupDayList.length
+    scope !== 'schedule' && groupDayList.length
       ? groupDayList.filter((x) => x.status === 'active' || (x.scheduleId === id && x.date === date))
       : ownDays.filter((x) => x.status === 'active' || x.date === date).map((x) => ({ ...x, scheduleId: id }))
   ) as { date: string; scheduleId: string }[];
@@ -163,7 +167,7 @@ export default function Schedule() {
   const title =
     tab === 'records'
       ? selectedVisit?.name || '함께 남긴 순간'
-      : (group?.name ?? '');
+      : (scope === 'schedule' ? detail?.schedule.title : group?.name) ?? '';
   const subtitle =
     tab === 'records'
       ? `${detail?.schedule.title ?? ''}${visitDate ? ` · ${shortDate(visitDate)} ${weekday(visitDate)}` : ''}`
@@ -386,6 +390,27 @@ export default function Schedule() {
                     })
                   }
                 />
+                {owner && scheduleActive && detail.writable && (
+                  <AddScheduleDays
+                    key={id}
+                    schedule={detail.schedule}
+                    ownDays={ownDays}
+                    groupDates={groupDayList.map((day) => day.date)}
+                    onSaved={(result, firstDate, count) => {
+                      setDetail((current: any) => ({ ...current, ...result }));
+                      setDate(firstDate);
+                      setScheduleRevision((revision) => revision + 1);
+                      toast(`${count}일을 추가했어요`);
+                    }}
+                    onConflict={async () => {
+                      const [latest, days] = await Promise.all([
+                        api(`/schedules/${id}`), loadGroupDays(detail.schedule.groupId),
+                      ]);
+                      setDetail({ ...latest, writable: true });
+                      setGroupDayList(days);
+                    }}
+                  />
+                )}
                 <TextButton color={colors.sub} onPress={() => openRecords()}>
                   이 일정의 모든 기록 보기 ›
                 </TextButton>

@@ -67,6 +67,7 @@ export default function Group() {
               {count ? ` · 장소 ${count}곳` : ''}
               {cancelled ? ' · 취소된 일정' : ''}
             </Text>
+            <TextButton onPress={() => router.push({ pathname: '/schedule/summary', params: { id: d.scheduleId } })}>일정 요약 보기</TextButton>
             {!cancelled && d.date >= todayInSeoul() && <P>{d.date === todayInSeoul() ? '진행 중' : '진행 예정'}</P>}
             {!!first && (
               <Text
@@ -251,6 +252,10 @@ export default function Group() {
           marginBottom: 8,
         }}
       >
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Text style={{ color: colors.ink, fontWeight: '800' }}>이 달의 일정</Text>
+          {!!visible.length && <Text accessibilityLabel={`일정 ${visible.length}개`} style={{ color: colors.accent, fontWeight: '800' }}>{visible.length}</Text>}
+        </View>
         <TextButton color={colors.sub} onPress={() => router.push(`/group/invites?id=${id}`)}>
           초대·관리 ›
         </TextButton>

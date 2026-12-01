@@ -4,10 +4,11 @@ import React, { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { inputText } from '../../lib/validation';
 import { View, Text, Pressable, Image } from 'react-native';
-import { shareGroupInvite } from '../../lib/invite-share';
+import { shareGroupInviteToKakaoTalk } from '../../lib/invite-share';
 import * as Clipboard from 'expo-clipboard';
 import { api, awaitOperation, getGroup, coverSource } from '../../lib/api';
 import { useAccount } from '../../lib/state';
+import { GROUP_CAPACITY } from '../../lib/group-capacity';
 import { useAppToast } from '../../components/toast-provider';
 import {
   Screen,
@@ -46,19 +47,27 @@ export default function Manage() {
     a.run(refresh);
   }, [id]);
   const owner = group?.ownerUserId === session?.userId;
+  const membership = members.find((m) => m.userId === session?.userId);
+  const transferRequired = owner && members.length > 1;
   const [copied, setCopied] = useState('');
   /** Share or copy the newest active invite link, issuing one when none is active. */
   async function shareInvite(action: 'share' | 'copy') {
     await a.run(async () => {
-      const invite = await api(`/groups/${id}/invites/current`, {});
+      setCopied('');
+      const invite = await api(`/groups/${id}/invites/current`, { automatic: true });
       if (action === 'share')
-        await shareGroupInvite(group, invite);
+        await shareGroupInviteToKakaoTalk(group, invite);
       else {
         await Clipboard.setStringAsync(invite.link);
         setCopied('초대 링크를 복사했어요.');
       }
     });
   }
+  const openLeave = () => router.push(`/group/manage?id=${id}&mode=leave`);
+  const reportMember = (member: any) => {
+    setSelected('');
+    router.push({ pathname: '/report', params: { targetType: 'member', targetId: member.id, userId: member.userId } });
+  };
   return (
     <Screen
       compact
@@ -96,7 +105,7 @@ export default function Manage() {
           label="모임 나가기"
           onPress={() => {
             setMenu(false);
-            router.push(`/group/manage?id=${id}&mode=leave`);
+            openLeave();
           }}
         />
         <MenuRow
@@ -122,7 +131,7 @@ export default function Manage() {
             함께하는 친구 <Text style={{ color: '#3182F6' }}>{members.length}</Text>
           </Text>
           <Text style={{ fontSize: 14, lineHeight: 21, color: colors.muted, marginTop: 8 }}>
-            함께할 친구나 가족을 초대해보세요.{'\n'}일정을 함께 기록할 수 있습니다. (최대 15명)
+            함께할 친구나 가족을 초대해보세요.{'\n'}일정을 함께 기록할 수 있습니다. (최대 {GROUP_CAPACITY}명)
           </Text>
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
             <Button
@@ -166,16 +175,19 @@ export default function Manage() {
               {m.isOwner && <Badge style={{ marginBottom: 0, alignSelf: 'center' }}>방장</Badge>}
               {m.userId === session?.userId && <Badge style={{ marginBottom: 0, alignSelf: 'center' }}>나</Badge>}
               <View style={{ flex: 1 }} />
-              {m.userId !== session?.userId && (
+              {m.userId !== session?.userId && (owner ? (
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={`${m.displayName} 메뉴`}
+                  accessibilityLabel={`${m.displayName} 더보기 메뉴`}
                   onPress={() => setSelected(m.id)}
                   style={{ minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}
                 >
                   <Text style={{ fontSize: 20, color: colors.muted }}>⋯</Text>
                 </Pressable>
-              )}
+              ) : <Pressable accessibilityRole="button" accessibilityLabel={`${m.displayName} 신고·개인 차단`}
+                onPress={() => reportMember(m)} style={{ minHeight: 48, justifyContent: 'center' }}>
+                <Text style={{ color: colors.sub, fontSize: 12 }}>신고·개인 차단</Text>
+              </Pressable>)}
             </View>
           ))}
           {members
@@ -233,13 +245,7 @@ export default function Manage() {
                 )}
                 <Button
                   secondary
-                  onPress={() => {
-                    setSelected('');
-                    router.push({
-                      pathname: '/report',
-                      params: { targetType: 'member', targetId: m.id, userId: m.userId },
-                    });
-                  }}
+                  onPress={() => reportMember(m)}
                 >
                   신고·개인 차단
                 </Button>
@@ -248,6 +254,8 @@ export default function Manage() {
                 </Button>
               </Sheet>
             ))}
+          {membership && <Button secondary onPress={openLeave} style={{ marginTop: 20 }}>모임 나가기</Button>}
+          {a.errorCode === 'INVITE_ROTATION_PAUSED' && <Button secondary onPress={() => router.push(`/group/invites?id=${id}`)}>초대·관리 열기</Button>}
         </>
       )}
       {mode === 'info' && owner && (
@@ -272,6 +280,7 @@ export default function Manage() {
             </View>
           )}
           <Field label="모임 이름" required limit={50} value={name} onChangeText={setName} />
+          <Button secondary onPress={() => router.push(`/group/invites?id=${id}`)}>대표 사진 변경·복원</Button>
           <Button
             disabled={a.busy}
             onPress={() =>
@@ -308,7 +317,7 @@ export default function Manage() {
           <Info>
             올린 기록은 표시된 기한까지 유지돼요. 본인 기록은 나간 뒤에도 조회·삭제할 수 있어요.
           </Info>
-          {owner && members.length > 1 && (
+          {transferRequired && (
             <Button secondary onPress={() => router.push(`/group/manage?id=${id}`)}>
               후임 방장 선택
             </Button>
@@ -320,6 +329,7 @@ export default function Manage() {
           </P>
           <Button
             secondary
+            disabled={!membership || a.busy || transferRequired}
             onPress={() =>
               confirm(
                 owner && members.length === 1 ? '모임을 종료할까요?' : '모임에서 나갈까요?',
@@ -334,10 +344,9 @@ export default function Manage() {
                         expectedVersion: group.version,
                       });
                     else {
-                      const me = members.find((m) => m.userId === session?.userId);
                       await api(`/groups/${id}/leaving`, {
-                        membershipId: me.id,
-                        expectedVersion: me.version,
+                        membershipId: membership.id,
+                        expectedVersion: membership.version,
                       });
                     }
                     resetTo('/');

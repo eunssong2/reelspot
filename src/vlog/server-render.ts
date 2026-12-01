@@ -1,6 +1,7 @@
 import type { paths } from '../../contracts/generated';
 import * as FS from 'expo-file-system/legacy';
 import { API, api, currentSession } from '../lib/api';
+import { ApiError } from '../lib/api-errors';
 import { Transfer } from '../../modules/atp-transfer';
 import { setRenderHandler, setGallerySaveHandler } from './vlogBridge';
 type RenderJob = paths['/vlogs/{jobId}']['get']['responses'][200]['content']['application/json'];
@@ -67,7 +68,14 @@ export function connectServerRenderer(groupId: string, userId: string) {
       }
       while (true) {
         if (stopped()) { await stop(); return { status: 'cancelled' }; }
-        if (job.state === 'failed' || job.state === 'expired') { forget(); return { status: 'failed', reason: '영상을 만들지 못했어요. 원본과 네트워크를 확인하고 다시 시도해 주세요.' }; }
+        if (job.state === 'failed' || job.state === 'expired') {
+          forget();
+          const code = job.state === 'expired' ? 'EXPIRED' : job.reason;
+          const reason = code && ['EXPIRED', 'VLOG_SOURCE_CHANGED', 'VLOG_RANGE_INVALID', 'FILE_NOT_READY'].includes(code)
+            ? new ApiError(code).message
+            : '영상 처리 중 문제가 생겼어요. 다시 생성해 주세요.';
+          return { status: 'failed', reason };
+        }
         if (job.state === 'cancelled') { forget(); return { status: 'cancelled' }; }
         if (job.state === 'complete') break;
         request.onProgress(job.progress);

@@ -10,7 +10,7 @@ import { clearVideoCacheAsync } from 'expo-video';
 import { clearLocalAccount } from '../lib/uploads';
 import { api, documentUrl, setSession } from '../lib/api';
 import { POLICY_ROWS, findPolicyDoc } from '../lib/documents';
-import { inviteCodeHint } from '../lib/invite-input';
+import { inviteCodeHint, normalizeInviteField } from '../lib/invite-input';
 import { useAccount } from '../lib/state';
 import { Transfer } from '../../modules/atp-transfer';
 import { Screen, Button, ClearableInput, Sheet, colors, useAction, resetTo, confirm } from '../components/ui';
@@ -25,6 +25,12 @@ export default function Settings() {
   const [docs, setDocs] = useState<any[]>([]),
     [inviting, setInviting] = useState(false),
     [code, setCode] = useState('');
+  const canCheckCode = !!code.trim() && inviteCodeHint(code).valid;
+  const openInvite = () => {
+    if (!canCheckCode) return;
+    setInviting(false);
+    router.push({ pathname: '/invite', params: { code: code.trim() } });
+  };
   useFocusLoad(() => {
     void a.run(async () => setDocs((await api('/consent-documents')).documents));
   }, []);
@@ -42,6 +48,7 @@ export default function Settings() {
   return (
     <Screen title="설정">
       <MenuRow strong label="프로필 및 계정" onPress={() => router.push('/account')} />
+      <MenuRow label="로그인 수단 관리" onPress={() => router.push('/identities')} />
       <Section>친구초대</Section>
       <MenuRow
         label="초대코드 입력"
@@ -55,7 +62,10 @@ export default function Settings() {
         label="위치 서비스"
         value="기기 설정에서 변경"
         valueColor="#3182F6"
-        onPress={() => a.run(() => Linking.openSettings())}
+        onPress={() => a.run(async () => {
+          try { await Linking.openSettings(); }
+          catch { throw new Error('기기 설정에서 위치 권한을 바꿔 주세요'); }
+        })}
       />
       <Section>서비스 약관</Section>
       {POLICY_ROWS.map((row) => (
@@ -77,7 +87,9 @@ export default function Settings() {
           confirm('로그아웃할까요?', '미완료 업로드를 취소하고 이 기기의 로그인 정보를 삭제합니다.', () => void logout(), { confirm: '로그아웃', cancel: '취소' })
         }
       />
-      <MenuRow strong chevron={false} label="서비스 탈퇴" onPress={() => router.push('/delete-account')} />
+      <MenuRow strong chevron={false} label="서비스 탈퇴" onPress={() =>
+        confirm('탈퇴하면 내 기록을 되돌릴 수 없어요. 정말 탈퇴할까요?', '계정 삭제 화면에서 삭제 내용과 방장 역할을 확인할 수 있어요.',
+          () => router.push('/delete-account'), { confirm: '계속', cancel: '취소' })} />
       <Section>내 기록과 알림</Section>
       <MenuRow label="내가 올린 기록" onPress={() => router.push('/mine')} />
       <MenuRow label="알림 · 신고·문의 결과" onPress={() => router.push('/notifications')} />
@@ -93,20 +105,19 @@ export default function Settings() {
         <ClearableInput
           accessibilityLabel="초대 코드"
           placeholder="친구에게 받은 코드를 입력하세요"
-          limit={8}
+          limit={12}
           helper="영문 대문자와 숫자 8자리"
           autoCapitalize="characters"
           autoFocus
           value={code}
-          onChangeText={(v) => setCode(/^[a-z][a-z0-9+.-]*:/i.test(v.trim()) ? v : v.toUpperCase())}
+          onChangeText={(v) => setCode(normalizeInviteField(v))}
+          returnKeyType="search"
+          onSubmitEditing={openInvite}
         />
         <Button
           tone="outline"
-          disabled={!inviteCodeHint(code).valid || !code.trim()}
-          onPress={() => {
-            setInviting(false);
-            router.push({ pathname: '/invite', params: { code: code.trim() } });
-          }}
+          disabled={!canCheckCode}
+          onPress={openInvite}
         >
           참여하기
         </Button>

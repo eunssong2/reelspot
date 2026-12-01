@@ -63,7 +63,7 @@ test('free quota exhaustion pauses automatic calls, keeps direct registration an
   const enter = (value: string) => act(async () => tree.root.findByType('input').props.onChangeText(value));
   await enter('서');
   await act(async () => vi.advanceTimersByTimeAsync(350));
-  expect(JSON.stringify(tree.toJSON())).toContain('무료 한도에 도달');
+  expect(JSON.stringify(tree.toJSON())).toContain('카카오 장소 검색 한도에 도달');
   expect(button('직접 등록')).toBeTruthy();
   expect(tree.root.findByType('map').props.showUnavailableNotice).toBe(false);
   await enter('서울');
@@ -95,7 +95,7 @@ test('place registration keeps the selected day; map selection highlights before
 test('invites expire while open without consuming preview quota; full groups can still issue invitations', async () => {
   vi.useFakeTimers(); vi.setSystemTime(new Date('2026-11-06T00:00:00Z')); setParams({ id: 'g' });
   fixtures.api.mockImplementation(async (path) => path === '/groups/g'
-    ? { id: 'g', name: '모임', activeCount: 15, ownerUserId: 'user', coverAssetId: 'cover' }
+    ? { id: 'g', name: '모임', activeCount: 10, ownerUserId: 'user', coverAssetId: 'cover' }
     : { invites: [{ id: 'i', code: 'ABCDEF', state: 'active', issuedAt: '2026-11-05T00:00:00Z', expiresAt: '2026-11-06T00:00:30Z', useCount: 41 }] });
   await act(async () => { tree = create(<Invites />); });
   await act(async () => button('이전 초대·관리').props.onPress());
@@ -113,11 +113,11 @@ test('invites expire while open without consuming preview quota; full groups can
 test('manual revocation survives refresh and remount until an explicit new invitation', async () => {
   vi.useFakeTimers(); vi.setSystemTime(new Date('2026-11-06T00:00:00Z')); setParams({ id: 'g' });
   let invite = { id: 'i', code: 'ABCDEF', state: 'active', version: 1, issuedAt: '2026-11-05T00:00:00Z', expiresAt: '2026-11-12T00:00:00Z', useCount: 0 };
-  fixtures.api.mockImplementation(async (path) => {
+  fixtures.api.mockImplementation(async (path, body) => {
     if (path === '/groups/g') return { id: 'g', name: '모임', activeCount: 1, ownerUserId: 'user' };
     if (path.endsWith('/revocation')) { invite = { ...invite, state: 'revoked' }; return invite; }
-    if (path.endsWith('/invites/current')) { invite = { ...invite, id: 'new', state: 'active' }; return invite; }
-    return { invites: [invite] };
+    if (path.endsWith('/invites') && body) { invite = { ...invite, id: 'new', state: 'active' }; return invite; }
+    return { invites: [invite], rotationPaused: invite.state === 'revoked' };
   });
   await act(async () => { tree = create(<Invites />); });
   expect(JSON.stringify(tree.toJSON())).not.toContain('확인 횟수');
@@ -130,12 +130,16 @@ test('manual revocation survives refresh and remount until an explicit new invit
   await act(async () => { tree = create(<Invites />); });
   expect(button('링크 복사')).toBeUndefined();
   expect(fixtures.api.mock.calls.filter(([path]) => path.endsWith('/invites/current'))).toHaveLength(0);
-  await act(async () => button('새 초대 만들기').props.onPress());
+  expect(button('자동 발급 다시 켜기')).toBeUndefined();
+  expect(JSON.stringify(tree.toJSON())).toContain('이전 초대·관리에서 자동 발급을 다시 켤 수 있어요.');
+  await act(async () => button('이전 초대·관리').props.onPress());
+  await act(async () => button('자동 발급 다시 켜기').props.onPress());
   expect(button('링크 복사')).toBeTruthy();
-  expect(fixtures.api.mock.calls.filter(([path]) => path.endsWith('/invites/current'))).toHaveLength(1);
+  expect(fixtures.api).toHaveBeenCalledWith('/groups/g/invites', {});
+  expect(fixtures.api.mock.calls.filter(([path]) => path.endsWith('/invites/current'))).toHaveLength(0);
 });
 
-test('copying a remotely revoked invitation immediately shows the replacement code that was copied', async () => {
+test('copying an exhausted invitation immediately shows the replacement code that was copied', async () => {
   setParams({ id: 'g' });
   const active = { id: 'old', code: 'OLDCODE1', link: 'old-link', state: 'active', issuedAt: '2026-11-06T00:00:00Z', expiresAt: '2099-11-12T00:00:00Z', useCount: 0 };
   let invite = active;
@@ -145,10 +149,30 @@ test('copying a remotely revoked invitation immediately shows the replacement co
     return { invites: [invite] };
   });
   await act(async () => { tree = create(<Invites />); });
-  invite = { ...active, state: 'revoked' }; // Another device revokes after this screen loaded.
+  invite = { ...active, state: 'exhausted' };
   await act(async () => button('링크 복사').props.onPress());
   expect(JSON.stringify(tree.toJSON())).toContain('NEWCODE2');
   expect(clipboard.write).toHaveBeenCalledWith('new-link');
   expect(JSON.stringify(tree.toJSON())).not.toContain('OLDCODE1');
   expect(fixtures.api.mock.calls.slice(-3).map(([p]) => p)).toEqual(['/groups/g/invites/current', '/groups/g', '/groups/g/invites']);
+});
+
+test('access revoked on refresh clears the visible invitation while a transient failure preserves it', async () => {
+  vi.useFakeTimers(); setParams({ id: 'g' });
+  let failure: Error | undefined;
+  fixtures.api.mockImplementation(async (path) => {
+    if (path === '/groups/g') return { id: 'g', name: '모임', activeCount: 1, ownerUserId: 'user' };
+    if (failure) throw failure;
+    return { invites: [{ id: 'i', code: 'SAMPLE23', state: 'active', issuedAt: '2026-11-06T00:00:00Z', expiresAt: '2099-11-12T00:00:00Z' }] };
+  });
+  await act(async () => { tree = create(<Invites />); });
+  expect(JSON.stringify(tree.toJSON())).toContain('SAMPLE23');
+  failure = new Error('Network');
+  await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+  expect(JSON.stringify(tree.toJSON())).toContain('초대 목록을 새로 불러오지 못했어요');
+  expect(button('링크 복사')).toBeTruthy();
+  failure = new ApiError('FORBIDDEN');
+  await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+  expect(JSON.stringify(tree.toJSON())).not.toContain('SAMPLE23');
+  expect(button('링크 복사')).toBeUndefined();
 });

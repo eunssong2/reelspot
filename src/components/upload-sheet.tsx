@@ -11,6 +11,7 @@ import { useUploadDraft } from '../lib/upload-draft';
 import { uploadDraftKey, assertUploadScope } from '../lib/upload-scope';
 import { Transfer } from '../../modules/atp-transfer';
 import { formatDuration } from '../lib/day-labels';
+import { VideoTrimSheet, type TrimTarget } from './video-trim-sheet';
 import { Button, Sheet, colors, useAction, confirm } from './ui';
 export const UPLOAD_SHEET_MAX = 10;
 /** "지금 이 순간 남기기": pick up to 10 photos/videos and upload them to one visit or date. */
@@ -32,6 +33,8 @@ function ScopedUploadSheet({
   const scope = { userId: currentSession()!.userId, scheduleId, recordDate, visitId };
   const draft = useUploadDraft(scope);
   const { files } = draft;
+  const [trimQueue, setTrimQueue] = useState<TrimTarget[]>([]);
+  const trimTarget = trimQueue[0];
   const [choosing, setChoosing] = useState(false);
   const [existing, setExisting] = useState<any[]>([]);
   const [existingError, setExistingError] = useState('');
@@ -89,9 +92,15 @@ function ScopedUploadSheet({
       });
       if (result.canceled) return;
       const added: Candidate[] = [];
+      const pendingTrim: TrimTarget[] = [];
+      const baseIndex = Math.max(-1, ...files.map((file) => file.selectionIndex)) + 1;
       let duplicates = 0,
         failures = 0;
-      for (const x of result.assets.slice(0, room)) {
+      for (const [index, x] of result.assets.slice(0, room).entries()) {
+        if (!camera && kind === 'video' && (x.duration ?? 0) > 60_000 && Transfer?.trimVideo) {
+          pendingTrim.push({ uri: x.uri, name: x.fileName ?? '동영상', durationMs: x.duration ?? undefined, selectionIndex: baseIndex + index });
+          continue;
+        }
         try {
           if (camera && kind === 'video' && !Transfer?.normalizeCapture) throw new Error('최신 Android 빌드가 필요해요.');
           const uri = camera && kind === 'video' ? await Transfer!.normalizeCapture(x.uri) : x.uri;
@@ -101,7 +110,7 @@ function ScopedUploadSheet({
             x.mimeType ?? (x.type === 'video' ? 'video/mp4' : 'image/jpeg'),
             recordDate,
             visitId,
-            files.length + added.length,
+            baseIndex + index,
           );
           if ([...files, ...added].some((f) => f.fingerprint === c.fingerprint)) {
             duplicates++;
@@ -112,9 +121,10 @@ function ScopedUploadSheet({
         }
       }
       await draft.replace([...files, ...added]);
+      if (pendingTrim.length) setTrimQueue(pendingTrim);
       // Nothing was added: say so as an error. A grey note under the list is easy to miss and
       // looks as if confirming the capture did nothing (QA-07).
-      if (!added.length && failures) {
+      if (!added.length && !pendingTrim.length && failures) {
         setNotice('');
         throw new Error(
           camera
@@ -132,6 +142,29 @@ function ScopedUploadSheet({
           .join(' '),
       );
     }));
+  }
+  async function applyTrim(startMs: number, endMs: number) {
+    if (!trimTarget || !Transfer?.trimVideo) throw new Error('동영상 편집을 지원하는 최신 Android 앱이 필요해요.');
+    const transfer = Transfer;
+    await draft.whileInUse(async () => {
+      let output: string | undefined;
+      let edited: Candidate | undefined;
+      try {
+        const original = files.find((file) => file.clientFileId === trimTarget.clientFileId);
+        output = await transfer.trimVideo(trimTarget.uri, startMs, endMs);
+        if (currentSession()?.userId !== scope.userId) throw new Error('로그인 정보를 확인해 주세요.');
+        edited = await candidate(output, trimTarget.name.replace(/\.[^.]+$/, '') + '.mp4', 'video/mp4', recordDate, visitId, original?.selectionIndex ?? trimTarget.selectionIndex ?? files.length);
+        if (files.some((file) => file !== original && file.fingerprint === edited?.fingerprint)) throw new Error('같은 구간의 파일이 이미 담겨 있어요.');
+        await draft.replace(original ? files.map((file) => file === original ? edited! : file) : [...files, edited].sort((x, y) => x.selectionIndex - y.selectionIndex));
+        if (original) discard([original]);
+        edited = undefined;
+        setTrimQueue((queue) => queue.slice(1));
+        setNotice('선택한 구간을 담았어요.');
+      } finally {
+        if (edited) discard([edited]);
+        if (output) await FileSystem.deleteAsync(output, { idempotent: true }).catch(() => {});
+      }
+    });
   }
   async function upload() {
     await draft.whileInUse(() => a.run(async () => {
@@ -165,6 +198,8 @@ function ScopedUploadSheet({
       onClose();
     }));
   }
+  if (visible && trimTarget) return <VideoTrimSheet key={trimTarget.uri} target={trimTarget}
+    onClose={() => setTrimQueue((queue) => queue.slice(1))} onApply={applyTrim} />;
   return (
     <Sheet visible={visible} title={choosing ? '사진·동영상 선택' : '지금 이 순간 남기기'} onClose={() => { setChoosing(false); onClose(); }}>
       {draft.error && <><Text>{draft.error}</Text><Button onPress={draft.retry}>다시 시도</Button></>}
@@ -178,7 +213,7 @@ function ScopedUploadSheet({
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingVertical: 4 }}>
         {files.map((f) => (
-          <View key={f.clientFileId} style={{ width: 76, height: 76 }}>
+          <View key={f.clientFileId} style={{ width: 76, minHeight: 76 }}>
             {f.kind === 'photo' ? (
               <Image source={{ uri: f.uri }} style={{ width: 76, height: 76, borderRadius: 16 }} />
             ) : (
@@ -198,6 +233,13 @@ function ScopedUploadSheet({
                 </Text>
               </View>
             )}
+            {f.kind === 'video' && !!Transfer?.trimVideo && <Pressable
+              accessibilityRole="button" accessibilityLabel={`${f.name} 구간 자르기`}
+              disabled={a.busy || !draft.ready}
+              onPress={() => setTrimQueue([{ uri: f.uri, name: f.name, durationMs: f.durationMs, clientFileId: f.clientFileId }])}
+              style={{ minHeight: 48, justifyContent: 'center', alignItems: 'center' }}>
+              <Text style={{ color: colors.accent, fontWeight: '700' }}>구간 자르기</Text>
+            </Pressable>}
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={`${f.name} 빼기`}

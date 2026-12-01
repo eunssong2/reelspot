@@ -8,10 +8,11 @@ import { useAccount } from '../lib/state';
 import { Transfer } from '../../modules/atp-transfer';
 import { Screen, Button, Card, H, P, useAction, confirm, resetTo } from '../components/ui';
 export default function DeleteAccount() {
-  const [groups, setGroups] = useState<any[]>([]);
+  const [groups, setGroups] = useState<any[] | null>(null);
   const { session } = useAccount(),
     a = useAction();
   async function load() {
+    setGroups(null);
     setGroups((await api('/me/deletion-preconditions')).ownedGroups);
   }
   useInitialize(() => {
@@ -21,7 +22,7 @@ export default function DeleteAccount() {
     <Screen title="계정 삭제">
       <H>계정을 삭제하기 전에</H>
       <P>방장인 모임을 먼저 정리해 주세요.</P>
-      {groups.map((g) => (
+      {groups?.map((g) => (
         <Card key={g.groupId}>
           <H>{g.name}</H>
           <P>{g.activeCount}명 참여 중</P>
@@ -77,7 +78,7 @@ export default function DeleteAccount() {
         유지되며 삭제한 기록은 복구할 수 없습니다.
       </P>
       <Button
-        disabled={groups.length > 0 || a.busy}
+        disabled={!groups || groups.length > 0 || a.busy}
         onPress={() =>
           confirm('계정을 삭제할까요?', '모든 본인 서버 기록과 계정 접근을 삭제합니다.', () =>
             a.run(async () => {

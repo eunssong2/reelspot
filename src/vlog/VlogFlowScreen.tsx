@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, BackHandler, View } from 'react-native';
 import { RecoveryNotice, StepNoticeContext } from './parts';
 
 import { ConfirmDialog } from './ui/ConfirmDialog';
 import { useToast } from './ui/Toast';
 import type { Group } from './types';
-import type { VlogDay } from './model';
+import type { VlogDay, VlogDraft } from './model';
 import { DateStep, PlaceStep } from './DatePlaceSteps';
 import { EditStep } from './EditStep';
 import { MediaStep } from './MediaStep';
@@ -39,6 +39,26 @@ export function VlogFlowScreen({ nav, group, days, revalidate, notice }: Props) 
   const timeline = useMemo(() => buildTimeline(draft, { days }), [draft, days]);
 
 
+  const history = useRef<{ past: VlogDraft[]; future: VlogDraft[] }>({ past: [], future: [] });
+  const [historyCounts, setHistoryCounts] = useState({ past: 0, future: 0 });
+  function syncHistoryCounts() {
+    setHistoryCounts({ past: history.current.past.length, future: history.current.future.length });
+  }
+  function startEditing(next: Cursor) {
+    if (next.step !== 'edit') return;
+    history.current = { past: [], future: [] };
+    syncHistoryCounts();
+  }
+  function travelHistory(from: 'past' | 'future') {
+    vlog.update(group.id, (current) => {
+      const previous = history.current[from].pop();
+      if (!previous) return current;
+      history.current[from === 'past' ? 'future' : 'past'].push(current);
+      syncHistoryCounts();
+      return previous;
+    });
+  }
+
   const cursor = stack[stack.length - 1];
 
   const back = useCallback(() => {
@@ -66,9 +86,20 @@ export function VlogFlowScreen({ nav, group, days, revalidate, notice }: Props) 
     revalidate,
     draft,
     timeline,
-    update: (fn) => vlog.update(group.id, fn),
-    go: (c) => setStack((s) => [...s, c]),
-    replace: (c) => setStack((s) => [...s.slice(0, -1), c]),
+    update: (fn) => vlog.update(group.id, (current) => {
+      const next = fn(current);
+      if ((cursor.step === 'edit' || cursor.editTool) && next !== current) {
+        history.current.past.push(current);
+        if (history.current.past.length > 40) history.current.past.shift();
+        history.current.future = [];
+        syncHistoryCounts();
+      }
+      return next;
+    }),
+    go: (c) => { startEditing(c); setStack((s) => [...s, c]); },
+    replace: (c) => { startEditing(c); setStack((s) => [...s.slice(0, -1), c]); },
+    returnToEdit: cursor.editTool,
+    history: { undo: () => travelHistory('past'), redo: () => travelHistory('future'), canUndo: historyCounts.past > 0, canRedo: historyCounts.future > 0 },
     back,
     close: nav.back,
     goAddRecords,

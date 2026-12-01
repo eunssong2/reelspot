@@ -28,11 +28,18 @@ export function parseInviteInput(input: string, apiOrigin: string, fromTokenPara
   if (!/^[A-Z0-9]{1,64}$/.test(code)) throw new Error('초대 코드를 확인해 주세요.');
   return code;
 }
+export function normalizeInviteField(input: string) {
+  const value = input.trim();
+  if (/^[a-z][a-z0-9+.-]*:/i.test(value)) return value;
+  const code = value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  // The issuer uses eight characters; twelve hexadecimal characters remain valid for older invitations.
+  return code.slice(0, /^[0-9A-F]+$/.test(code) ? 12 : 8);
+}
 /** Live hint for the code field: new codes are 8 × [A-Z0-9]; a link or legacy 12-hex code is also accepted. */
 export function inviteCodeHint(input: string) {
   const value = input.trim();
   if (/^[a-z][a-z0-9+.-]*:/i.test(value)) return { kind: 'link' as const, count: 0, valid: true };
   const code = value.replace(/[\s-]/g, '').toUpperCase();
-  const valid = /^[A-Z0-9]{8}$/.test(code) || /^[0-9A-F]{12}$/.test(code);
+  const valid = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{8}$/.test(code) || /^[0-9A-F]{12}$/.test(code);
   return { kind: 'code' as const, code, count: code.length, valid };
 }

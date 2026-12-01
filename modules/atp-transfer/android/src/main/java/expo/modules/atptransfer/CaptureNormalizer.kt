@@ -70,14 +70,18 @@ internal object CaptureNormalizer {
         }
     }
 
-    fun start(context: Context, source: String, promise: Promise) {
+    fun start(context: Context, source: String, promise: Promise, startMs: Long? = null, endMs: Long? = null) {
         var output: File? = null
         try {
             val uri = Uri.parse(source)
-            require(uri.scheme == "file")
-            val input = File(requireNotNull(uri.path)).canonicalFile
-            require(input.path.startsWith(context.cacheDir.canonicalPath + File.separator))
-            if (compatible(context, uri)) {
+            val trimming = startMs != null && endMs != null
+            require(uri.scheme == "file" || (trimming && uri.scheme == "content"))
+            if (uri.scheme == "file") {
+                val input = File(requireNotNull(uri.path)).canonicalFile
+                val roots = if (trimming) listOf(context.cacheDir, context.filesDir) else listOf(context.cacheDir)
+                require(roots.any { input.path.startsWith(it.canonicalPath + File.separator) })
+            }
+            if (!trimming && compatible(context, uri)) {
                 promise.resolve(source)
                 return
             }
@@ -93,7 +97,7 @@ internal object CaptureNormalizer {
                     finished = true
                     transformer?.cancel()
                     target.delete()
-                    promise.reject("CAPTURE_TIMEOUT", "영상 준비 시간이 초과되었습니다. 다시 촬영해 주세요.", null)
+                    promise.reject("CAPTURE_TIMEOUT", "영상 준비 시간이 초과되었어요. 다시 시도해 주세요.", null)
                 }
             }
             val listener =
@@ -149,11 +153,19 @@ internal object CaptureNormalizer {
                     .addListener(listener)
                     .build()
             transformer = job
-            job.start(EditedMediaItem.Builder(MediaItem.fromUri(uri)).build(), target.path)
+            val item = MediaItem.Builder().setUri(uri)
+            if (startMs != null && endMs != null) {
+                require(startMs >= 0 && endMs > startMs && endMs - startMs <= 60_000)
+                item.setClippingConfiguration(
+                    MediaItem.ClippingConfiguration.Builder().setStartPositionMs(startMs)
+                        .setEndPositionMs(endMs).build()
+                )
+            }
+            job.start(EditedMediaItem.Builder(item.build()).build(), target.path)
             handler.postDelayed(timeout, 120_000)
         } catch (e: Exception) {
             output?.delete()
-            promise.reject("CAPTURE_FORMAT", "촬영한 영상을 준비하지 못했습니다. 다시 촬영해 주세요.", e)
+            promise.reject("CAPTURE_FORMAT", "영상을 준비하지 못했어요. 선택한 구간을 확인하거나 다시 시도해 주세요.", e)
         }
     }
 }

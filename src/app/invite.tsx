@@ -3,16 +3,18 @@ import { useInitialize } from '../lib/effects';
 import React, { useRef, useState } from 'react';
 import { useLocalSearchParams, router } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Text, TextInput, View } from 'react-native';
+import { Pressable, Text, TextInput, View } from 'react-native';
 import { api, API, ApiError } from '../lib/api';
-import { inviteCodeHint, parseInviteInput } from '../lib/invite-input';
+import { inviteCodeHint, normalizeInviteField, parseInviteInput } from '../lib/invite-input';
 import { dDay } from '../lib/day-labels';
+import { GROUP_CAPACITY } from '../lib/group-capacity';
 import { todayInSeoul } from '../lib/preferences';
 import { useAccount } from '../lib/state';
 import { markInviteRestoreHandled } from '../lib/invite-restore';
 import { Screen, Button, colors, s, useAction } from '../components/ui';
 // A typed code keeps the label "코드 형식이 맞아요"; links and tokens stay opaque.
 const isInviteCode = (value: string) => /^([A-Z0-9]{8}|[0-9A-F]{12})$/.test(value);
+const finalRefusals = ['INVITE_REVOKED', 'INVITE_EXPIRED', 'INVITE_EXHAUSTED', 'INVITE_INVALID', 'GROUP_CLOSED', 'REENTRY_BLOCKED'];
 export default function Invite() {
   const params = useLocalSearchParams<{ token?: string; code?: string }>(),
     [token, setToken] = useState(params.token ?? params.code ?? ''),
@@ -39,7 +41,7 @@ export default function Invite() {
           INVITE_EXHAUSTED: '확인 횟수(50회)를 모두 쓴 초대예요. 새 초대를 받아 주세요.',
           INVITE_REVOKED: '취소된 초대예요. 새 초대를 받아 주세요.',
           GROUP_CLOSED: '종료된 모임이에요.',
-          CAPACITY_FULL: '모임 정원(15명)이 다 찼어요.',
+          CAPACITY_FULL: `모임 정원(${GROUP_CAPACITY}명)이 다 찼어요.`,
           REENTRY_BLOCKED: '이 모임에는 다시 참여할 수 없어요.',
           GROUP_LIMIT: '참여 중인 모임이 100개라 더 참여할 수 없어요.',
         } as Record<string, string>
@@ -93,15 +95,27 @@ export default function Invite() {
       return;
     }
     await a.run(async () => {
-      const result = await api('/invitations/join', { tokenOrCode: token }).catch(refusal);
+      const result = await api('/invitations/join', { tokenOrCode: token }).catch(async (error) => {
+        if (error instanceof ApiError && finalRefusals.includes(error.code)) await AsyncStorage.removeItem('atp.pending-invite');
+        return refusal(error);
+      });
       await AsyncStorage.removeItem('atp.pending-invite');
       toast(result.alreadyMember ? '이미 참여 중인 모임이에요' : `'${preview?.groupName ?? preview?.group?.name ?? '모임'}'에 참여했어요`);
       router.replace(`/group/${result.groupId}`);
     });
   }
+  function editInput(value: string) {
+    generation.current++;
+    setToken(normalizeInviteField(value));
+    setOpaqueToken(false);
+    setPreview(null);
+    a.clear();
+    void AsyncStorage.removeItem('atp.pending-invite');
+  }
   const hint = inviteCodeHint(opaqueToken ? '' : token),
-    blocked = ['INVITE_REVOKED', 'INVITE_EXPIRED', 'INVITE_EXHAUSTED', 'INVITE_INVALID', 'GROUP_CLOSED', 'REENTRY_BLOCKED'].includes(a.errorCode),
+    blocked = finalRefusals.includes(a.errorCode),
     x = preview?.scheduleSummary;
+  const canCheck = !a.busy && !preview && !blocked && !!token.trim() && (opaqueToken || hint.valid);
   const chip = (label: string, on: boolean) => (
     <Text
       style={{
@@ -176,24 +190,24 @@ export default function Invite() {
           editable={!a.busy}
           autoCapitalize="characters"
           autoCorrect={false}
-          onChangeText={(v) => {
-            generation.current++;
-            setToken(/^[a-z][a-z0-9+.-]*:/i.test(v.trim()) ? v : v.toUpperCase());
-            setOpaqueToken(false);
-            setPreview(null);
-            void AsyncStorage.removeItem('atp.pending-invite');
-          }}
+          onChangeText={editInput}
+          returnKeyType="search"
+          onSubmitEditing={() => { if (canCheck) void check(); }}
           style={{ flex: 1, minHeight: 60, fontSize: 22, fontWeight: '800', letterSpacing: 4, color: colors.ink }}
         />
+        {!!token && !a.busy && <Pressable accessibilityRole="button" accessibilityLabel="코드 지우기" onPress={() => editInput('')}
+          style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ color: colors.sub }}>✕</Text>
+        </Pressable>}
       </View>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6, paddingHorizontal: 4 }}>
         <Text style={{ fontSize: 12, color: colors.muted }}>영문 대문자와 숫자 8자리 · 받은 링크도 붙여 넣을 수 있어요</Text>
         {hint.kind === 'code' && !opaqueToken && (
-          <Text style={{ fontSize: 12, color: colors.muted }}>{Math.min(hint.count, 99)} / 8</Text>
+          <Text style={{ fontSize: 12, color: colors.muted }}>{hint.count} / {hint.count > 8 ? 12 : 8}</Text>
         )}
       </View>
       {!preview && (
-        <Button secondary disabled={a.busy || !token.trim()} onPress={() => check()} style={{ marginTop: 14 }}>
+        <Button secondary disabled={!canCheck} onPress={() => check()} style={{ marginTop: 14 }}>
           확인
         </Button>
       )}
