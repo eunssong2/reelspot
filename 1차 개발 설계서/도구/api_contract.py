@@ -15,7 +15,7 @@ SCHEMAS={
  'Media':O({'id':UUID,'scheduleId':UUID,'authorUserId':UUID,'submissionId':UUID,'selectionIndex':I(),'recordDate':DATE,'visitId':{'type':['string','null'],'format':'uuid'},'description':S(),'kind':S(enum=['photo','video']),'durationMs':{'type':['integer','null'],'minimum':0,'description':'동영상 길이(사진은 null)'},'displayName':S(description='작성자 현재 표시명'),'completedAt':DT,'capturedAt':{'anyOf':[DT,{'type':'null'}],'description':'촬영 시각. 표시·필터용으로 보존하며 정렬에 쓰지 않는다'},'submissionCompletedAt':DT,'sortAt':DT,'sortBasis':S(enum=['submission'],description='v3.1 Q16 추가 설계·PM 확인 대기: 임시 정렬 기준은 게시 묶음(submission)의 첫 완료 시각(submissionCompletedAt=sortAt). 같은 묶음 안에서는 selectionIndex 순서 유지'),'retentionLastDate':DATE,'expiresAt':DT,'version':V,'accessState':S(enum=['available','deleted','expired','restricted'])},['id','scheduleId','authorUserId','submissionId','selectionIndex','recordDate','kind','completedAt','submissionCompletedAt','sortAt','sortBasis','version','accessState']),
  'UploadTask':O({'id':UUID,'submissionId':UUID,'state':S(enum=['queued','uploading','verifying','review','complete','failed','cancelled']),'transferredBytes':I(minimum=0),'actualBytes':I(minimum=0),'retryable':B(),'reason':S(),'version':V,'mediaId':UUID,'uploadEndpoint':S(),'resumeOffset':I(minimum=0)},['id','submissionId','state','retryable','version']),
  'Operation':O({'id':UUID,'state':S(enum=['pending','review','succeeded','failed']),'result':O({}),'itemErrors':A(O({'id':UUID,'code':S(),'message':S()}))},['id','state']),
- 'Group':O({'id':UUID,'name':S(),'ownerUserId':UUID,'status':S(enum=['active','closed']),'activeCount':I(minimum=0,maximum=15),'capacity':I(const=15),'activityAt':DT,'version':V,'scheduleSummary':O({'id':UUID,'title':S(),'startDate':DATE,'endDate':DATE})},['id','name','ownerUserId','status','activeCount','capacity','activityAt','version']),
+ 'Group':O({'id':UUID,'name':S(),'ownerUserId':UUID,'status':S(enum=['active','closed']),'activeCount':I(minimum=0,description='실제 활성 참여자 수. 정원 변경 전에 참여한 인원은 기존 멤버십을 유지한다.'),'capacity':I(const=10),'activityAt':DT,'version':V,'scheduleSummary':O({'id':UUID,'title':S(),'startDate':DATE,'endDate':DATE})},['id','name','ownerUserId','status','activeCount','capacity','activityAt','version']),
  'Schedule':O({'id':UUID,'groupId':UUID,'title':S(),'startDate':DATE,'endDate':DATE,'timezone':S(enum=['Asia/Seoul']),'status':S(enum=['active','cancelled','deleted']),'retentionFixedAt':DT,'retentionLastDate':DATE,'expiresAt':DT,'version':V,'days':A(R('ScheduleDay'),description='달력 응답에서 포함. 일정 상세는 최상위 days[]')},['id','groupId','title','startDate','endDate','timezone','status','version'],additionalProperties=False,description='v3: 일정은 날짜(일차)의 묶음. startDate/endDate는 남은 일차의 최소·최대 날짜(봉투)이며 보관 기한 계산은 endDate 기준을 유지한다. 모든 일차가 취소되면 status=cancelled.'),
  'ScheduleDay':O({'date':DATE,'dayNo':I(minimum=1),'title':{'type':['string','null'],'description':'일차 제목(최대100 graphemes, UI38). 없으면 null. 단일 날짜도 이 값을 우선 표시하고 없으면 일정 제목을 쓴다'},'status':S(enum=['active','cancelled']),'visitCount':I(minimum=0,maximum=15)},['date','dayNo','title','status','visitCount'],additionalProperties=False,description='일정의 하루. dayNo는 날짜순 1부터(취소된 날 포함), 이동·삭제 시 다시 매긴다. 같은 모임에서 활성 일정의 활성 일차는 날짜마다 하나뿐이다. 앱 기본 표시 제목: 여러 날 `{dayNo}일차 · {일정명}`, 하루 `{일정명}`.'),
  'GroupDay':O({'scheduleId':UUID,'scheduleVersion':V,'scheduleTitle':S(),'day':{'allOf':[R('ScheduleDay'),{'properties':{'status':{'const':'active'}}}]},'expiresAt':{'anyOf':[DT,{'type':'null'}]}},['scheduleId','scheduleVersion','scheduleTitle','day','expiresAt'],additionalProperties=False,description='모임 전체 날짜 탭. 활성 일정의 활성 날짜만 반환. day.title 우선, 없으면 기본 제목. 만료 전 기록 없는 일정은 expiresAt=null일 수 있다. 만료 여부는 편집/업로드 접근에서 다시 판정.'),
@@ -116,7 +116,7 @@ RESPONSES={
  'metadataPatch':R('Operation'),'mediaDelete':O({'operationId':UUID,'results':A(O({'id':UUID,'status':S(enum=['deleted','already_deleted','failed']),'reason':S()},['id','status']))},['operationId','results']),
  'exportCreate':O({'exportId':UUID,'state':S(),'results':A(R('ExportResult'))},['exportId','state','results']),
  'exportGet':O({'export':O({'id':UUID,'purpose':S(),'state':S()}),'results':A(R('ExportResult'))},['export','results']),
- 'inviteCreate':R('Invitation'),'invitesList':O({'invites':A(R('Invitation'))},['invites']),
+ 'inviteCreate':R('Invitation'),'invitesList':O({'invites':A(R('Invitation')),'rotationPaused':B()},['invites','rotationPaused']),
  'inviteRevoke':R('Invitation'),
  'invitePreview':O({'groupName':S(),'scheduleSummary':{'anyOf':[O({'title':S(),'startDate':DATE,'endDate':DATE}),{'type':'null'}]},'inviteState':S(enum=['active']),'usesRemaining':I(minimum=0,maximum=49,description='이번 응답을 포함해 50회에서 뺀 값. 이미 참여 중인 사용자의 확인도 포함해 성공 응답마다 1회 소모(v3, 프로토타입 동작)')},['groupName','scheduleSummary','inviteState','usesRemaining'],additionalProperties=False),
  'inviteJoin':O({'groupId':UUID,'membershipId':UUID,'alreadyMember':B()},['groupId','membershipId','alreadyMember']),
@@ -224,6 +224,9 @@ def build_openapi():
             operation['x-source-commit']=extensions['source_commit']
             if a['id']=='vlogCreate':
                 operation['description']+=' 11월 30일 보완. timeline.originalSound=keep/mute, timeline.music={id,volume(low/mid/high)}, 이어 재생 영상 클립 speed=0.5/1/1.5/2, 사진 클립 motion=none/zoomIn/zoomOut/panLeft/panRight/panUp/panDown. 생략하면 기존 기본값을 사용한다. 배치 ID는 서버 프리셋에서 다시 해석한다. 자막 3줄과 시간·글씨체·스티커·장소 라벨·제목 스타일은 브이로그 타임라인 공통 모델에서 검증한다.'
+            if a['id']=='inviteCurrent':
+                operation['requestBody']['content']['application/json']['schema']['properties']['automatic']=B(description='자동 호출은 true. 일시 중지 상태에서는 409 INVITE_ROTATION_PAUSED. 명시적 재개는 생략한다.')
+                operation['responses']['409']['description']+=' 자동 발급 일시 중지 시 INVITE_ROTATION_PAUSED.'
             paths.setdefault(a['path'],{})[method]=operation
             continue
         p=[]
@@ -263,9 +266,9 @@ def build_openapi():
             op['description']+=' D36에 따라 새 가입·연결은 카카오만 지원한다. 기존 Google 연결의 서버 호환은 유지한다.'
             op['responses']['403']['description']+=' 신규 Google 가입·연결은 PROVIDER_SIGNUP_DISABLED.'
         if a['id']=='placesSearch':
-            op['description']+=' F09 월 0원 우선. 무료 쿼터를 확인한 환경에서 외부 검색을 제공하고 소진 시 초기화 확인까지 중단한다. 유료 전환은 제외하고 visitCreate의 직접 등록은 유지한다.'
-            op['responses']['429']['description']='일반 요청률 제한은 RATE_LIMITED. 서버 일·월 한도나 카카오 무료 한도(공급자 400/-10 또는 429)는 PROVIDER_QUOTA_EXCEEDED. 자동 재시도를 중단하고 직접 등록을 제공한다.'
-            op['responses']['503']['description']='REST 키가 설정됐지만 무료 운영 확인 또는 유효한 한도가 없으면 PLACE_SEARCH_NOT_ENABLED. REST 키 미설정(운영) 또는 공급자 장애는 PROVIDER_UNAVAILABLE.'
+            op['description']+=' F09 카카오 REST 키로 검색한다. 카카오 한도 초과 후에는 이용 가능 상태를 확인할 때까지 중단하고 visitCreate의 직접 등록을 제공한다.'
+            op['responses']['429']['description']='일반 요청률 제한은 RATE_LIMITED. 카카오 한도 초과(공급자 400/-10, 400/-11 또는 429)와 확인 전 차단은 PROVIDER_QUOTA_EXCEEDED. 자동 재시도를 중단하고 직접 등록을 제공한다.'
+            op['responses']['503']['description']='운영 REST 키 미설정 또는 공급자 장애는 PROVIDER_UNAVAILABLE.'
         if a['id'] in ['uploadHead','uploadChunk']:
             op['responses']['428']={'description':'필수 전송 헤더 누락','content':{'application/json':{'schema':R('Error')}}}
         if a['method']=='HEAD':

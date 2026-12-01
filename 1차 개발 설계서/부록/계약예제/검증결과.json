@@ -1,6 +1,6 @@
 {
   "scope": "OpenAPI 3.1 JSON Schema 예제 검증. 서버의 권한·경쟁·파일 실제 전송 검수는 별도.",
-  "openapi_canonical_sha256": "e8103f51a67ca502a662c2bc1e024e0d21253fb4fca455fb9b754411b8d18f49",
+  "openapi_canonical_sha256": "e222d48057b0e5f3bc0dbe058cf4b3bc586f2757763e6ff84b83db76806c9e8e",
   "passed": true,
   "checks": [
     {

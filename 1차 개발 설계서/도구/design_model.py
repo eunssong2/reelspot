@@ -60,7 +60,7 @@ screen('UI03',
 screen('UI04','모임과 첫 일정 생성','F03 F07','로그인한 사용자',[
  ('lead','새 모임 만들기'),('hint','🎉 함께할 순간을 시작해볼까요?\n모임을 열고 첫 일정을 가볍게 등록해보세요.'),('field','① 모임 이름 *  어떤 이름이든 좋아요  |  예: 주말 산책 모임   0/50'),
  ('field','② 첫 일정 제목 *  언제든 바꿀 수 있어요  |  예: 우리의 서울 여행   0/100'),('field','③ 일정 기간 *  시작 날짜  —  종료 날짜   📅 3일 동안'),
- ('hint','ℹ️ 시간은 장소를 추가할 때 입력해요. 반복 설정은 없어요. 필요하면 일정을 더 추가해요.'),('hint','👥 한국 시간 기준 · 최대 15명 고정 · 정원 변경 없음'),('button','④ 모임과 첫 일정 만들기  →')],
+ ('hint','ℹ️ 시간은 장소를 추가할 때 입력해요. 반복 설정은 없어요. 필요하면 일정을 더 추가해요.'),('hint','👥 한국 시간 기준 · 최대 10명 고정 · 정원 변경 없음'),('button','④ 모임과 첫 일정 만들기  →')],
  ['① 1~50, ② 1~100 grapheme, 줄바꿈 제거, 초과 보존+‘모임 이름은 50자까지 쓸 수 있어요’/‘일정 제목은 100자까지 쓸 수 있어요’. 공개 전 검사.',
   '③ 기간 시트(월요일 시작, 첫 탭 시작·두 번째 탭 종료·같은 날 두 번 당일, 366일 초과 ‘일정은 366일까지 만들 수 있어요’, 과거 허용, 취소는 폼 불변). 배지 📅 당일/📅 n일 동안. 보관 기한이 지난 기간이면 ‘이 기간은 보관 기한이 지나 사진·영상을 올릴 수 없어요.’(생성은 허용).',
   '④ 모임·방장 참여·첫 일정(날짜 분해) 원자 생성. 요청 키: 진입 시 생성, 입력 변경 시 새 키. 성공 ‘모임을 만들었어요’ → UI05 교체(첫 일정 시작일 선택). 응답 유실은 결과 확인 카드(UI35).',
@@ -217,7 +217,7 @@ screen('UI23',
  '최초 요청은 inviteCurrent. 168시간·50회 소진 이후 워커가 교체하고 UI는 60초마다 읽는다.',
  '③ 이전 코드·상세 상태·수동 발급·개별 취소·회전 재개는 관리 영역에서 제공.',
  '유효한 기존 초대는 유지한다. 권한이 사라진 계정에는 코드나 링크를 공개하지 않는다.'],
-    '처음 조회 / 실패 / 자동 발급 / 일시 중지·재개 / 정원 15명 / 취소 충돌',
+    '처음 조회 / 실패 / 자동 발급 / 일시 중지·재개 / 정원 10명 / 취소 충돌',
     'invitesList inviteCreate inviteCurrent inviteRevoke groupUpdate coverPrepare',
     None)
 screen('UI24','초대 확인과 참여','F01 F05','초대받은 사용자',[
@@ -226,7 +226,7 @@ screen('UI24','초대 확인과 참여','F01 F05','초대받은 사용자',[
  ['① 입력마다 링크에서 코드 추출·대문자·영숫자만·8자. 8자면 ‘✓ 코드 형식이 맞아요’, 확인 버튼·키보드 검색키로 확인(성공한 확인마다 50회 중 1회). 링크로 열면 자동 확인. 입력을 바꾸면 미리보기 해제.',
   '② 로그인 전에도 모임 이름·대표 일정·D-day만 공개(‘사진·참여자 목록·장소 계획은 참여한 사람에게만 보여요.’). 일정 없으면 ‘아직 일정이 없어요’.',
   '③ 로그인 전 ‘로그인하고 참여 계속하기 →’(보류 초대 저장), 가입 후 ‘모임 참여하기 →’. 서버 재검사 후 ‘{모임}’에 참여했어요/이미 참여 중인 모임이에요 → UI05 교체.',
-  '거절: 코드 불일치 / 기한(7일) / 확인 횟수(50회) / 취소 / 종료 모임 / 정원(15명) / 재참여 차단 / 100개 한도 / 오프라인 / 서버 오류. 최종 거절은 버튼이 ‘닫기’, 보류 초대 삭제.'],
+  '거절: 코드 불일치 / 기한(7일) / 확인 횟수(50회) / 취소 / 종료 모임 / 정원(10명) / 재참여 차단 / 100개 한도 / 오프라인 / 서버 오류. 최종 거절은 버튼이 ‘닫기’, 보류 초대 삭제.'],
  '코드 입력 중 / 형식 확인 / 확인 중 / 미리보기 / 로그인 전·후 / 최종 거절 / 재시도 가능 거절 / 이미 참여', 'invitePreview inviteJoin')
 screen('UI25','모임 이름 변경','F04','현재 방장',[
  ('lead','모임 정보'),('field','① 모임 이름  |  주말 산책 모임   9/50'),('row','② 모임 사진  [사진]   변경  ·  기본 이미지로 되돌리기'),('button','변경 저장')],
@@ -234,7 +234,7 @@ screen('UI25','모임 이름 변경','F04','현재 방장',[
   '② 모임 사진 변경은 UI23과 같은 흐름(4:3). 기본 이미지로 되돌리면 이름 첫 글자 썸네일.', '취소·검사 실패·동시 충돌 시 기존 정보와 입력을 유지한다.'],
  '검사 중 / 거부 / 버전 충돌 / 일반 참여자 거부', 'groupUpdate coverPrepare')
 screen('UI26','함께하는 친구','F22 F23 F25','현재 참여자·방장',[
- ('lead','주말 산책 모임'),('row','① 함께하는 친구 6'),('hint','함께할 친구나 가족을 초대해보세요.\n일정을 함께 기록할 수 있습니다. (최대 15명)'),('yellow','② 💬 카카오톡 초대'),('outline','🔗 초대링크 복사'),
+ ('lead','주말 산책 모임'),('row','① 함께하는 친구 6'),('hint','함께할 친구나 가족을 초대해보세요.\n일정을 함께 기록할 수 있습니다. (최대 10명)'),('yellow','② 💬 카카오톡 초대'),('outline','🔗 초대링크 복사'),
  ('row','(지) 지민  방장  나'),('row','(수) 수아                    ③ ⋯'),('row','(도) 도윤                    ⋯'),('link','④ 다시 참여 막은 사람  ·  모임 나가기')],
  ['① 모임 달력 상단 인원 띠에서 연다. 목록: 프로필 사진 또는 이름 첫 글자, 이름 1줄, 방장·나 태그. 소셜 식별값·연락처 비노출.',
   '② 현재 사용 가능한 가장 최근 초대로 카카오 공유/링크 복사, 없으면 새로 발급(Q8). 메시지는 UI23과 같다.',
@@ -326,7 +326,7 @@ api('scheduleDelete','POST','/schedules/{scheduleId}/deletion','F11','owner','ex
 api('dayUpdate','PATCH','/schedules/{scheduleId}/days/{date}','F08','owner','expectedVersion(일정), title?(날짜 제목1~100·생략 유지), date?(다른 날짜 하나로 이동)','DayChangeResult{schedule,days[]} or operation','SCHEDULE_DATE_TAKEN DAY_BUSY TARGET_NOT_EMPTY SCHEDULE_CANCELLED VERSION_CONFLICT NOT_FOUND FORBIDDEN TEXT_REJECTED')
 api('dayCancel','POST','/schedules/{scheduleId}/days/{date}/cancellation','F08','owner','expectedVersion(일정)','DayChangeResult{schedule,days[]} (모든 날 취소 시 schedule.status=cancelled)','ALREADY_CANCELLED VERSION_CONFLICT NOT_FOUND FORBIDDEN')
 api('dayDelete','POST','/schedules/{scheduleId}/days/{date}/deletion','F08 F11','owner','expectedVersion(일정)','DayChangeResult{schedule|null,days[]} (마지막 날이면 일정 삭제)','NOT_EMPTY VERSION_CONFLICT NOT_FOUND FORBIDDEN')
-api('placesSearch','GET','/places','F09','member-context','groupId, query?, category, bounds?, sort, center?, page?','places[<=15], provider:kakao, region:서울특별시, excludedOutsideSeoul, page, isEnd, searchContext{radiusMeters:2000|null}','PROVIDER_UNAVAILABLE VALIDATION_ERROR')
+api('placesSearch','GET','/places','F09','member-context','groupId, query?, category, bounds?, sort, center?, page?','places[<=15], provider:kakao, region:서울특별시, excludedOutsideSeoul, page, isEnd, searchContext{radiusMeters:2000|null}','PROVIDER_QUOTA_EXCEEDED PROVIDER_UNAVAILABLE VALIDATION_ERROR')
 api('visitCreate','POST','/schedules/{scheduleId}/visits','F09','member','visitDate, providerPlaceId? or manual{name,address?,lat?,lng?} (시간 없이 맨 뒤 추가, plannedTime=null)','visit','DUPLICATE_VISIT VISIT_LIMIT VALIDATION_ERROR TEXT_REJECTED SCHEDULE_CANCELLED DAY_CANCELLED')
 api('planUpdate','PUT','/schedules/{scheduleId}/plans/{date}','F10','member','title(변경 0~30·기존 100자 보존), visits[{id,order,plannedTime:HH:MM 1분 단위|null}], expectedVersion','plan or operation','VERSION_CONFLICT INVALID_VISIT_SET TEXT_REJECTED VALIDATION_ERROR')
 api('visitDelete','DELETE','/visits/{visitId}','F11','member','expectedVersion','deletedId','NOT_EMPTY VERSION_CONFLICT')
@@ -344,7 +344,7 @@ api('mineList','GET','/me/media','F18','self','groupId?, status?, order:newest|e
 api('exportCreate','POST','/exports','F19 F20','member-visible','mediaIds[1..120], purpose:save (share 폐지)','exportId, state, results[{mediaId,kind,state,converted,variant,mime}] (동영상은 동영상 파일)','FORBIDDEN EXPIRED BLOCKED MODERATION_RESTRICTED')
 api('exportGet','GET','/exports/{exportId}','F19','self','none','export, results[{mediaId,state,converted,variant}]','FORBIDDEN')
 api('exportFile','GET','/exports/{exportId}/files/{mediaId}','F19','member-visible','Range? header','authenticated sanitized binary stream (사진=이미지, 동영상=위치 제거 동영상 파일·포스터 아님)','FORBIDDEN EXPIRED DELETED')
-api('invitesList','GET','/groups/{groupId}/invites','F05','member','cursor?','invites[]','FORBIDDEN')
+api('invitesList','GET','/groups/{groupId}/invites','F05','member','cursor?','invites[]·rotationPaused','FORBIDDEN')
 api('inviteCreate','POST','/groups/{groupId}/invites','F05','member','none','invite{id,link,code(8자 ABCDEFGHJKLMNPQRSTUVWXYZ23456789),issuedAt,expiresAt(+168h),useCount:0,maxUses:50,state}','GROUP_CLOSED FORBIDDEN')
 api('inviteRevoke','POST','/invites/{inviteId}/revocation','F05','member','expectedVersion','invite','FORBIDDEN VERSION_CONFLICT')
 api('invitePreview','GET','/invite-preview','F05','public','tokenOrCode (앱이 정규화한 8자 코드 또는 링크 토큰; 이미 참여자 포함 성공 응답마다 useCount+1, 50회 소진)','groupName, scheduleSummary, inviteState, usesRemaining','INVITE_INVALID INVITE_EXPIRED INVITE_EXHAUSTED INVITE_REVOKED GROUP_CLOSED')
@@ -399,7 +399,7 @@ CONFLICTS=[
  ('대상 OS','XLSX 문서정보·비기능요건','iOS15+/Android10+·iPhone 기준','Android12(API31)+만 1차','F01·개발범위','UI01~35와 Android QA 기준'),
  ('서비스 계층','PDF p3~6·APK','여행→Day→장소 경유','모임→일정→장소 계획/기록, 날짜는 필터','F03·F06','일정 선택 즉시 전체 상세'),
  ('로그인','XLSX 화면목록·선택근거','카카오 우선·Apple/Google 예정','카카오·Google 두 수단','F01','Apple 제거, 두 수단 필수'),
- ('정원','XLSX 화면설계·PDF p4','1~5 선택·기본3','방장 포함10명 고정','F03·F05','정원 입력·변경 제거'),
+ ('정원','XLSX 화면설계·PDF p4·D37/C09','이전 1~5명 선택·기본 3명','방장 포함 10명 고정','F03·F05·F22','정원 입력·변경 제거, 기존 모임도 적용'),
  ('초대 권한','2026-10-24 사용자 요청','방장만 조회·발급·공유·취소','모든 현재 참여자가 같은 모임의 초대 조회·발급·공유·복사·개별 취소','F05','UI05·UI23·권한표·3개 API member 권한·참여 종료 재검증'),
  ('초대 관리','XLSX API·초대관리','단일 코드 교체·기간 선택','초대별168시간·기존 발급 유지·개별취소','F05','invite 독립 테이블·UI23'),
  ('비로그인 미리보기','XLSX 화면흐름·권한','대표사진·일부 일정 둘러보기','모임명·일정요약만','권한절·F05','비공개 최소 DTO·UI24'),
@@ -432,7 +432,7 @@ QA={
  'F03': [('모임+첫일정 생성 응답 유실 후 같은 키로 재시도','모임·방장·첫일정 한 세트만 생성'),('첫일정 없이 생성·100개 활성·방장20개 상태 생성','각 요청 거부, 일부 객체 미생성'),('활동 시각 동률·서로 다른 참여 인원·진행/예정/취소 일정 혼합','활동순 및 생성 시각·ID 동률 순서가 일치한다. 1인 안내 또는 실제 참여 인원만 표시하고 대표 일정 요약은 표시하지 않는다.'),('단순 열람·나간 모임 직접 진입','열람은 활동시각 불변, 공동진입 거부')],
  'F04': [('방장이 이름/대표사진 교체·기본 복원','전체 참여자 화면 갱신'),('일반 참여자가 직접 PATCH','403과 기존 정보 유지'),('1600px/5MB 경계·변환실패·GPS포함 사진','저장본 규격·위치제거 확인, 실패 시 기존 유지'),('두 방장 세션 같은 버전 동시 수정','하나 성공·하나409, 후속 입력 유지')],
  'F05': [('방장·일반 참여자의 조회·새 발급·공유·복사·타인 발급 초대 취소','모든 현재 참여자에게 동일 권한·발급자 이력 유지'),('비참여자·탈퇴·퇴장·이용 제한 계정의 직접 요청·이전 요청 재시도','조회·발급·취소 모두 거부·입력/결과 경로로 권한 우회 불가'),('발급자 탈퇴 후 남은 참여자의 초대 관리','기존 초대의 기한·횟수·상태 유지·남은 참여자는 조회·취소 가능'),('초대 발급/취소와 참여 종료 동시 처리','사용자·모임 잠금과 현재 참여 재검증·참여 종료 뒤 늦은 새 발급/취소 거부'),(
-'새 초대2개·재공유·여러계정 참여','기존 초대 유지·만료 연장 없음·참여로 횟수 미소모'),('발급시각-1ms·만료-1ms·만료시각','발급 전/만료는 거부, 유효 구간만 허용'),('49회에서 두 요청 동시 확인·51번째 확인·로그인 복귀 재확인','50회까지 응답·소진 구분 안내·복귀는 횟수 미증가·기존 참여자 영향 없음'),('14명에서2계정 동시참여·차단·종료·취소·소진·이미참여 구분','최대15명·활성참여 하나·구분된 안내·이미참여는 인원 불변')],
+'새 초대2개·재공유·여러계정 참여','기존 초대 유지·만료 연장 없음·참여로 횟수 미소모'),('발급시각-1ms·만료-1ms·만료시각','발급 전/만료는 거부, 유효 구간만 허용'),('49회에서 두 요청 동시 확인·51번째 확인·로그인 복귀 재확인','50회까지 응답·소진 구분 안내·복귀는 횟수 미증가·기존 참여자 영향 없음'),('9명에서2계정 동시참여·차단·종료·취소·소진·이미참여 구분','최대10명·활성참여 하나·구분된 안내·이미참여는 인원 불변')],
  'F06': [('다일 일정 선택·전체/날짜필터·뒤로 복귀','단일 일정 전체 상세·월/필터/스크롤 복원'),('월요일 시작·같은날4일정·여러 날 일정의 셀 표시','최대3개+나머지수·기간 모든 날짜 셀·날짜선택 전체목록'),('기간 변경으로 선택필터 범위 이탈','전체로 복귀하고 안내'),('방문별 예정 시각·시간 미정·장소 개수 표시','방문일 순서·시각 표시, 일정 자체에는 시각 없음')],
  'F07': [('당일·19~21일 기간 일정 수동 추가','하나의 일정·달력 표시 일치'),('날짜 역전·367일·제목 101자·공백 제목','거부·입력 유지'),('겹치는 기간 일정 추가·응답 유실 후 같은 키 재시도','겹침 안내 후 허용·중복 생성 없음'),('일반 참여자 생성·allDay/startAt/recurrence 필드 전송','서버 거부·알 수 없는 필드 거부')],
  'F08': [('제목·기간 변경 시 기간 밖 방문/기록 영향 확인','개수 표시·확인 후 전체/기간밖 영역 유지·confirm 없으면 409'),('기간 축소 후 신규 범위밖 지정·기간 안 재지정','신규 거부·기간 안 재지정 허용'),('기록 있는 일정 취소 후 신규 접수·취소 전 접수 재시도','신규 거부·기존 동일 파일만 완료'),('동시 변경·취소 재시도·취소 일정 재활성 시도','충돌 입력 유지·멱등·재활성 거부')],
@@ -564,7 +564,7 @@ apply_qa_20261110(screen, SCREENS, V3_DECISIONS, OPEN_QUESTIONS, QA, QA_PENDING_
 
 
 # 2026-11-27 현행 요구와 배포용 산출물에 적용할 화면·계약·검수 연결.
-api('inviteCurrent','POST','/groups/{groupId}/invites/current','F05','member','빈 JSON 객체(최초 발급·현재 조회·명시적 재개)','현재 유효 코드 또는 신규 코드','FORBIDDEN GROUP_CLOSED')
+api('inviteCurrent','POST','/groups/{groupId}/invites/current','F05','member','automatic 선택값(true이면 일시 중지 보존)','현재 유효 코드 또는 신규 코드','FORBIDDEN GROUP_CLOSED INVITE_ROTATION_PAUSED')
 api('visitGet','GET','/visits/{visitId}','F10','member','visitId','방문 정보, editable, replaceable, planVersion','FORBIDDEN EXPIRED')
 api('visitUpdate','PATCH','/visits/{visitId}','F10','member','expectedVersion과 수정 필드 또는 providerPlaceId','방문 정보 또는 검토 진행 상태','VERSION_CONFLICT VISIT_HAS_RECORDS DAY_CANCELLED DUPLICATE_VISIT')
 api('vlogSources','GET','/groups/{groupId}/vlog-sources','F30','member','groupId','현재 열람 가능한 날짜·장소·원본 범위','FORBIDDEN GROUP_CLOSED')
@@ -639,7 +639,7 @@ QA['F01'][:2]=[('카카오 신규·기존 로그인, Google 공급자를 켠 설
 QA['F05'].append(('유효 초대 없음, 만료 또는 50회 소진 직후 동시 갱신','자동 발급 한 건, 이전 유효 초대 유지, 수동 취소 일시 중지·재개'))
 QA['F06'][2]=('두 모임의 같은 날짜, 모임 필터, 월 이동과 월별 목록','통합 화면에서 두 일정과 필터·복귀 확인, 모임 내부에는 월별 목록 표시')
 QA['F09'].append(('한 글자 입력·빠른 변경·검색어 삭제','350ms 자동 검색·응답 역전 방지·빈 검색어 요청 없음'))
-QA['F09'].append(('F09 월 0원 · 미개방·서버 무료 한도 소진·카카오 400/-10 및 429·초기화·지도 실패','미개방은 503 PLACE_SEARCH_NOT_ENABLED. 한도 소진은 429 PROVIDER_QUOTA_EXCEEDED. 자동 재시도 중단, 기존 방문 열람·좌표 없는 직접 등록, 공급자 초기화 확인 뒤 재개'))
+QA['F09'].append(('F09 카카오 한도 초과 · 400/-10, 400/-11, 429 · 차단 후 재개·지도 장애','서버 자체 한도 설정 없이 검색. 카카오 한도 초과는 429 PROVIDER_QUOTA_EXCEEDED. 자동 재시도 중단, 기존 방문 열람·좌표 없는 직접 등록, 카카오에서 이용 가능 상태를 확인한 뒤 재개'))
 QA['F21'][3]=('만료 당일·1일 전·2~6일 전·7일 전, 만료 후 30일 카드','당일·1일 전·7일 전만 알림. 모임·장소 기록·내가 올린 기록에 동일 기준. 만료 즉시 새 접근 차단, 30일간 카드에 상태·기한 표시')
 QA['F14'].append(('기존 본인 파일 X, 신규 후보 있는 상태로 취소 또는 삭제','삭제 성공 후 잔여 한도 갱신·신규 후보/타인 기록 유지'))
 QA['F18'].append(('모임·참여 상태·보관순 필터와 참여 종료 후 개별 삭제','필터 정확·UI22 일괄작업 없음·본인 보존 기록 접근 유지'))
@@ -663,7 +663,7 @@ V3_DECISIONS[:]=[
 ]
 V3_DECISIONS.extend([
     ('D36 로그인','11월 6일','카카오·Google UI','신규 카카오 로그인·Google 제외','F01','UI01·UI29'),
-    ('D37 모임','C01/C05/C09','정원 10명·대표 일정','15명·실제 인원·대표 일정 제거','F03 F05 F22','UI03·UI04·정원 제약'),
+    ('D37 모임','C01/C05/C09·12월 1일 서면 지시','정원 변경 이력·대표 일정','방장 포함 10명·실제 인원·대표 일정 제거','F03 F05 F22','UI03·UI04·정원 제약'),
     ('D38 달력','C02/C03','모임 안 달력·내 기록 탭','통합 달력·모임 월별 목록·본인 기록 별도 진입','F06 F18','UI05·UI51·UI22'),
     ('D39 초대','C04/C12','수동 발급 중심','현재 코드 우선·168시간/50회 후 자동 발급','F05','UI23·inviteCurrent'),
     ('D40 검색·기록','C08/C10/C11','수동 검색·기존 기록 별도','한 글자 자동 검색·기존 본인 파일 개별 삭제·내 기록 축소','F09 F14 F18','UI10·UI14·UI22'),

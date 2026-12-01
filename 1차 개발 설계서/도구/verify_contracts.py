@@ -50,7 +50,7 @@ def main():
     add('일차 상태 deleted 거부','ScheduleDay',{**day,'status':'deleted'},False)
     group_day={'scheduleId':U,'scheduleVersion':3,'scheduleTitle':'서울 여행','day':day,'expiresAt':None}
     add('모임 전체 날짜 탭 항목','GroupDay',group_day)
-    group={'id':U,'name':'모임','ownerUserId':U,'status':'active','activeCount':1,'capacity':15,'activityAt':T,'version':1}
+    group={'id':U,'name':'모임','ownerUserId':U,'status':'active','activeCount':1,'capacity':10,'activityAt':T,'version':1}
     warning={'scheduleId':U,'title':'일정','lastDate':'2027-01-31','urgency':'week','daysLeft':7}
     add('보관 7일 전 알림','Group',{**group,'retentionWarnings':[warning]})
     add('보관 5일 전 알림 거부','Group',{**group,'retentionWarnings':[{**warning,'daysLeft':5}]},False)

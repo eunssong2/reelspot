@@ -595,7 +595,7 @@
       "ownerUserId": "00000000-0000-0000-0000-000000000001",
       "status": "active",
       "activeCount": 1,
-      "capacity": 15,
+      "capacity": 10,
       "activityAt": "2026-10-17T15:00:00+09:00",
       "version": 1,
       "retentionWarnings": [
@@ -619,7 +619,7 @@
       "ownerUserId": "00000000-0000-0000-0000-000000000001",
       "status": "active",
       "activeCount": 1,
-      "capacity": 15,
+      "capacity": 10,
       "activityAt": "2026-10-17T15:00:00+09:00",
       "version": 1,
       "retentionWarnings": [

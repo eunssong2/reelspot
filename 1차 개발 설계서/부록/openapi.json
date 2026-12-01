@@ -4463,7 +4463,7 @@
         "tags": [
           "F09"
         ],
-        "description": "권한: member-context. 도메인 오류: PROVIDER_UNAVAILABLE VALIDATION_ERROR. 요청/응답의 실제 처리 규칙은 03 API 연동 설계.docx와 04 업무 흐름 상태 설계.docx를 함께 적용한다. F09 월 0원 우선. 무료 쿼터를 확인한 환경에서 외부 검색을 제공하고 소진 시 초기화 확인까지 중단한다. 유료 전환은 제외하고 visitCreate의 직접 등록은 유지한다.",
+        "description": "권한: member-context. 도메인 오류: PROVIDER_QUOTA_EXCEEDED PROVIDER_UNAVAILABLE VALIDATION_ERROR. 요청/응답의 실제 처리 규칙은 03 API 연동 설계.docx와 04 업무 흐름 상태 설계.docx를 함께 적용한다. F09 카카오 REST 키로 검색한다. 카카오 한도 초과 후에는 이용 가능 상태를 확인할 때까지 중단하고 visitCreate의 직접 등록을 제공한다.",
         "security": [
           {
             "bearerAuth": []
@@ -4729,7 +4729,7 @@
             }
           },
           "429": {
-            "description": "일반 요청률 제한은 RATE_LIMITED. 서버 일·월 한도나 카카오 무료 한도(공급자 400/-10 또는 429)는 PROVIDER_QUOTA_EXCEEDED. 자동 재시도를 중단하고 직접 등록을 제공한다.",
+            "description": "일반 요청률 제한은 RATE_LIMITED. 카카오 한도 초과(공급자 400/-10, 400/-11 또는 429)와 확인 전 차단은 PROVIDER_QUOTA_EXCEEDED. 자동 재시도를 중단하고 직접 등록을 제공한다.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4739,7 +4739,7 @@
             }
           },
           "503": {
-            "description": "REST 키가 설정됐지만 무료 운영 확인 또는 유효한 한도가 없으면 PLACE_SEARCH_NOT_ENABLED. REST 키 미설정(운영) 또는 공급자 장애는 PROVIDER_UNAVAILABLE.",
+            "description": "운영 REST 키 미설정 또는 공급자 장애는 PROVIDER_UNAVAILABLE.",
             "content": {
               "application/json": {
                 "schema": {
@@ -8347,7 +8347,7 @@
     "/groups/{groupId}/invites": {
       "get": {
         "operationId": "invitesList",
-        "summary": "cursor? → invites[]",
+        "summary": "cursor? → invites[]·rotationPaused",
         "tags": [
           "F05"
         ],
@@ -8378,7 +8378,7 @@
         ],
         "responses": {
           "200": {
-            "description": "invites[]",
+            "description": "invites[]·rotationPaused",
             "content": {
               "application/json": {
                 "schema": {
@@ -8389,10 +8389,14 @@
                       "items": {
                         "$ref": "#/components/schemas/Invitation"
                       }
+                    },
+                    "rotationPaused": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
-                    "invites"
+                    "invites",
+                    "rotationPaused"
                   ]
                 }
               }
@@ -14947,7 +14951,7 @@
             }
           },
           "409": {
-            "description": "버전/상태/멱등본문 충돌",
+            "description": "버전/상태/멱등본문 충돌 자동 발급 일시 중지 시 INVITE_ROTATION_PAUSED.",
             "content": {
               "application/json": {
                 "schema": {
@@ -15004,7 +15008,12 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "properties": {},
+                "properties": {
+                  "automatic": {
+                    "type": "boolean",
+                    "description": "자동 호출은 true. 일시 중지 상태에서는 409 INVITE_ROTATION_PAUSED. 명시적 재개는 생략한다."
+                  }
+                },
                 "required": []
               }
             }
@@ -17214,11 +17223,11 @@
           "activeCount": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 15
+            "description": "실제 활성 참여자 수. 정원 변경 전에 참여한 인원은 기존 멤버십을 유지한다."
           },
           "capacity": {
             "type": "integer",
-            "const": 15
+            "const": 10
           },
           "activityAt": {
             "type": "string",
