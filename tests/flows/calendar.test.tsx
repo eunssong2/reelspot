@@ -14,11 +14,11 @@ async function press(label: string) {
   const n = tree.root.findAll((n: any) => typeof n.type === 'string' && n.props.onPress && (n.props.accessibilityLabel === label || text(n) === label))[0];
   expect(n, label).toBeTruthy(); await act(async () => n.props.onPress());
 }
-function setup(calendar: (path: string) => any) {
+function setup(calendar: (path: string) => any, activeCount = 1) {
   setParams({ id: 'g' });
   fixtures.storage.set('atp.preference:user:calendar:g', JSON.stringify({ month: '2026-11', selected: '2026-11-06', list: true }));
   fixtures.api.mockImplementation(async (path) => {
-    if (path === '/groups/g') return { id: 'g', name: '테스트 모임', ownerUserId: 'user', activeCount: 1 };
+    if (path === '/groups/g') return { id: 'g', name: '테스트 모임', ownerUserId: 'user', activeCount };
     if (path.includes('/calendar?')) return calendar(path);
     if (path.endsWith('/members')) return { members: [] };
     if (path === '/schedules/s') return { schedule: { id: 's' }, plan: [] };
@@ -28,6 +28,15 @@ function setup(calendar: (path: string) => any) {
 const populated = { schedules: [{ id: 's', title: '보존할 일정', startDate: '2026-11-06', endDate: '2026-11-06', days: [{ date: '2026-11-06', status: 'active', dayNo: 1 }], status: 'active' }] };
 async function mount() { await act(async () => { tree = create(<Group />); }); }
 async function refresh() { await act(async () => AppState.emit('active')); }
+test.each([1, 3])('the member banner shows the actual count %i without descriptive copy', async (activeCount) => {
+  setup(() => populated, activeCount);
+  await mount();
+  const label = `함께하는 친구 ${activeCount}명 보기`;
+  const banner = tree.root.findAll((n: any) => typeof n.type === 'string' && n.props.accessibilityLabel === label)[0];
+  expect(text(banner)).toBe(`${activeCount}명방장`);
+  await press(label);
+  expect(router.push).toHaveBeenCalledWith('/group/manage?id=g');
+});
 test('first-month loading/failure and cached-month refresh failure have distinct UI', async () => {
   let reject!: (e: Error) => void;
   setup(() => new Promise((_, no) => { reject = no; })); await mount();

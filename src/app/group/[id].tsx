@@ -175,10 +175,12 @@ export default function Group() {
         >
           {/* Wraps onto a second line instead of squeezing the owner's name into an ellipsis. */}
           <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, rowGap: 6, paddingVertical: 10 }}>
-            <Text style={{ fontSize: 15, fontWeight: '800', color: colors.ink }}>
-              <Text style={{ color: colors.accent, fontSize: 12 }}>●  </Text>
-              {group.activeCount === 1 ? '혼자 기록 중 · 친구를 초대해 보세요' : `${group.activeCount}명 함께 기록 중`}
-            </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.accent }} />
+              <Text style={{ fontSize: 15, fontWeight: '800', color: colors.ink }}>
+                {`${group.activeCount}명`}
+              </Text>
+            </View>
             {[`방장${ownerMember ? ` ${ownerMember.displayName}` : ''}`, ...(state.loaded && !owner ? ['나는 참여자'] : [])].map((label) => (
               <Text
                 key={label}
