@@ -18,7 +18,7 @@ export async function vlogSources(c: Context, groupId: string, timeline: Timelin
    demand(asset,'FILE_NOT_READY',409);
    if(clip.kind==='video') {
     const probe=await one(c.db,"SELECT (probe_result->>'durationMs')::int duration FROM assets WHERE media_id=$1 AND probe_result ? 'durationMs' LIMIT 1",[m.id]);
-    demand(probe?.duration && (clip.startSec+clip.seconds)*1000<=probe.duration+1,'VLOG_RANGE_INVALID',400);
+    demand(probe?.duration && (clip.startSec + clip.seconds * (clip.speed ?? 1)) * 1000 <= probe.duration + 1,'VLOG_RANGE_INVALID',400);
    }
    files[m.id]={path:objects.path(asset.object_key),kind:m.kind};
   }

@@ -32,3 +32,34 @@ test('caption limit counts composed emoji and Korean graphemes, matching the edi
   assert.equal(validateTimeline(t).itemCount,1);
   t.scenes[0].caption+='가';assert.throws(()=>validateTimeline(t),{code:'INVALID_VLOG'});
 });
+
+test('rendering advanced edits canonicalizes layouts and bounds text, icons, and title photos', () => {
+  const data: any = timeline();
+  const scene = data.scenes[0];
+  const photo = scene.clips[0];
+  scene.mode = 'split';
+  scene.template = { id: 'p1-tilt', rects: [[12, 12, 12, 12]], rots: [999] };
+  scene.transition = 'iris';
+  photo.filter = 'sunset';
+  scene.captionStyle = { fontId: 'quirkOrbit', color: 'mint', bg: 'white', anim: 'up', px: 48, x: .5, y: .8 };
+  scene.captionLines = [{ text: '첫 자막', from: 0, to: 1 }, { text: '두 번째 자막', from: 1, to: 2 }];
+  scene.stickers = [{ emoji: '☕', x: .5, y: .3, px: 120 }];
+  data.scenes.unshift({ kind: 'title', dayKey: scene.dayKey, titleStyle: 'poster', titlePhotoId: photo.itemId, titleDate: '2026.11.06', titleWeekday: '금요일', seconds: 3, transition: 'none', fontId: 'gothic', clips: [], caption: '' });
+  data.totalSec = 5;
+  const validated = validateTimeline(data);
+  assert.deepEqual(validated.scenes[1].template?.rots, [-3]);
+  assert.equal(validated.scenes[0].titleWeekday, '금요일');
+  assert.equal(validated.scenes[1].template?.rects[0][0], .1);
+  for (const mutate of [
+    (value: any) => { value.scenes[0].titlePhotoId = randomUUID(); },
+    (value: any) => { value.scenes[0].endCard = true; },
+    (value: any) => { value.scenes[0].titleWeekday = 'Monday'; },
+    (value: any) => { value.scenes[1].captionStyle.px = 1000; },
+    (value: any) => { value.scenes[1].captionLines[0].to = 3; },
+    (value: any) => { value.scenes[1].stickers[0].emoji = 'NOT_A_STICKER'; },
+  ]) {
+    const invalid = structuredClone(data);
+    mutate(invalid);
+    assert.throws(() => validateTimeline(invalid), { code: 'INVALID_VLOG' });
+  }
+});

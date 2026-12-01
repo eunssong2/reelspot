@@ -72,7 +72,10 @@ export async function taskAccess(c: Context, id: string, transfer = false) {
         'DELETED',
         410,
       );
-    if (t.cover_group_id) await groupAccess(c, t.cover_group_id, true);
+    if (t.cover_schedule_id) {
+      const schedule = await scheduleAccess(c, t.cover_schedule_id, true, true);
+      demand(!isExpired(schedule), 'EXPIRED', 410);
+    } else if (t.cover_group_id) await groupAccess(c, t.cover_group_id, true);
     else if (t.avatar_user_id)
       demand(t.avatar_user_id === c.actor.id && c.actor.status === 'active', 'ACCESS_REVOKED', 403);
     else {
@@ -112,6 +115,7 @@ export function scheduleDto(r: any) {
     startDate: r.start_date,
     endDate: r.end_date,
     timezone: 'Asia/Seoul',
+    coverAssetId: r.cover_asset_id ?? null,
     status: r.status,
     version: Number(r.version),
     ...(r.retention_fixed_at
@@ -173,7 +177,7 @@ export async function groupDto(c: Context, g: any) {
     ownerUserId: g.owner_user_id,
     status: g.status,
     activeCount: n.n,
-    capacity: 15,
+    capacity: 10,
     activityAt: g.activity_at,
     version: Number(g.version),
     ...(s ? { scheduleSummary: scheduleDto(s) } : {}),

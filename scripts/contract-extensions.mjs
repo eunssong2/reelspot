@@ -7,9 +7,28 @@ for (const path of ['/auth/exchange', '/me/identities']) {
   operation.responses['403'].description += ' 신규 Google 가입·연결은 PROVIDER_SIGNUP_DISABLED.';
 }
 const placeSearch = design.paths['/places'].get;
-placeSearch.description += ' F09: 무료 쿼터와 유료 사용 OFF를 확인한 환경에서만 외부 검색을 제공한다. 무료 한도 소진 시 검색을 중단하며 직접 등록은 유지된다.';
-placeSearch.responses['429'].description += ' 서버 일·월 한도 또는 카카오 무료 한도(공급자 400/-10 또는 429)는 PROVIDER_QUOTA_EXCEEDED.';
-placeSearch.responses['503'].description += ' 무료 운영을 확인하기 전에는 PLACE_SEARCH_NOT_ENABLED.';
+placeSearch.description += ' F09: 카카오 REST 키로 검색한다. 카카오가 한도 초과를 반환하면 검색을 중단하며 직접 등록은 유지된다.';
+placeSearch.responses['429'].description += ' 카카오 한도 초과(공급자 400/-10, 400/-11 또는 429) 및 확인 전 차단은 PROVIDER_QUOTA_EXCEEDED.';
+placeSearch.responses['503'].description += ' 운영 REST 키 미설정 또는 공급자 장애는 PROVIDER_UNAVAILABLE.';
+const dayUpdate = design.paths['/schedules/{scheduleId}/days/{date}'].patch;
+design.paths['/schedules/{scheduleId}/days'] = { post: {
+  operationId: 'scheduleDaysAdd',
+  summary: '기존 일정에 개별 날짜 추가',
+  tags: ['F07'],
+  description: '현재 방장이 선택한 날짜만 일괄 추가한다. 기존 일차·방문·기록·고정 보관 기한을 유지한다. 도메인 오류: SCHEDULE_DATE_TAKEN SCHEDULE_DAY_LIMIT SCHEDULE_CANCELLED VERSION_CONFLICT EXPIRED.',
+  security: dayUpdate.security,
+  parameters: dayUpdate.parameters.filter((parameter) => parameter.in !== 'path' || parameter.name === 'scheduleId'),
+  requestBody: { required: true, content: { 'application/json': { schema: {
+    type: 'object', additionalProperties: false,
+    properties: {
+      expectedVersion: { type: 'integer', minimum: 1 },
+      dates: { type: 'array', minItems: 1, maxItems: 30, uniqueItems: true, items: { type: 'string', format: 'date' } },
+    },
+    required: ['expectedVersion', 'dates'],
+  } } } },
+  responses: Object.fromEntries(Object.entries(dayUpdate.responses).filter(([status]) => status !== '202')),
+} };
+design.components.schemas.Operation.properties.kind.enum.push('schedule_days_add');
 const mine = design.paths['/me/media'].get;
 mine.parameters.push({ name: 'order', in: 'query', schema: { type: 'string', enum: ['newest', 'expires_first'], default: 'newest' } });
 const mineResponse = mine.responses['200'].content['application/json'].schema;
@@ -20,6 +39,14 @@ design.paths['/groups/{groupId}/invites/current'] = { post: {
   ...structuredClone(design.paths['/groups/{groupId}/invites'].post),
   operationId: 'inviteCurrent', summary: '현재 유효한 초대 코드 조회 또는 자동 교체',
 } };
+const inviteCurrent = design.paths['/groups/{groupId}/invites/current'].post;
+inviteCurrent.requestBody.content['application/json'].schema.properties.automatic = {
+  type: 'boolean', description: '자동 호출은 true. 일시 중지 상태에서는 409 INVITE_ROTATION_PAUSED. 명시적인 재개는 이전과 같이 생략한다.',
+};
+inviteCurrent.responses['409'].description += ' 자동 발급 일시 중지 시 INVITE_ROTATION_PAUSED.';
+const inviteList = design.paths['/groups/{groupId}/invites'].get.responses['200'].content['application/json'].schema;
+inviteList.properties.rotationPaused = { type: 'boolean' };
+inviteList.required.push('rotationPaused');
 const renderJob = { type:'object', properties:{ id:{type:'string',format:'uuid'},state:{enum:['queued','rendering','complete','failed','cancelled','expired']},progress:{type:'number'},durationSec:{type:'number'},expiresAt:{type:'string'},reason:{type:['string','null']},contentUrl:{type:['string','null']} }, required:['id','state','progress','durationSec','expiresAt'] };
 for (const [path,method,id,param] of [
  ['/groups/{groupId}/vlogs','post','vlogCreate','groupId'], ['/vlogs/{jobId}','get','vlogGet','jobId'],
@@ -31,7 +58,10 @@ for (const [path,method,id,param] of [
  ...(method==='post'?{requestBody:{required:true,content:{'application/json':{schema:id==='vlogCreate'?{type:'object',additionalProperties:false,properties:{title:{type:'string',minLength:1,maxLength:100},timeline:{type:'object'}},required:['title','timeline']}:{type:'object',additionalProperties:false}}}}}:{}),
  responses:{200:{description:'본인 브이로그 작업; 현재 참여·원본 권한 재확인',content:{[id==='vlogContent'?'video/mp4':'application/json']:{schema:id==='vlogContent'?{type:'string',format:'binary'}:renderJob}}}} };
 }
-design.components.schemas.Group.properties.capacity.const = 15;
+const groupProperties = design.components.schemas.Group.properties;
+groupProperties.capacity.const = 10;
+delete groupProperties.activeCount.maximum;
+groupProperties.activeCount.description = '실제 활성 참여자 수. 정원 변경 전에 참여한 인원은 기존 멤버십을 유지한다.';
 const task = design.components.schemas.UploadTask;
 design.components.schemas.Group.properties.retentionWarnings = {
   type: 'array', items: { type: 'object', properties: {
@@ -267,4 +297,34 @@ uniqueRequired(design);
 const mediaView = design.paths['/schedules/{scheduleId}/media'].get.parameters.find(p => p.name === 'view');
 mediaView.schema.enum = ['by_photo', 'by_author', 'by_time'];
 mediaView.description = '새 앱은 by_photo/by_author. by_time은 기존 APK 호환용 별칭이며 by_photo와 같은 게시 묶음 정렬을 사용한다. 기존 APK 지원 종료 전 제거하지 않는다.';
+const schedule = design.paths['/schedules/{scheduleId}'].get;
+const scheduleId = schedule.parameters.find((parameter) => parameter.name === 'scheduleId');
+function scheduleCoverOperation(template, operationId, summary) {
+  return {
+    ...structuredClone(template), operationId, summary, tags: ['F10'],
+    description: summary,
+    parameters: [scheduleId, ...template.parameters.filter((parameter) => parameter.in !== 'path')],
+  };
+}
+design.paths['/schedules/{scheduleId}/cover-uploads'] = { post: scheduleCoverOperation(
+  design.paths['/groups/{groupId}/cover-uploads'].post, 'scheduleCoverPrepare', '일정 배경 사진 접수 (현재 방장)',
+) };
+const coverUpdate = scheduleCoverOperation(design.paths['/groups/{groupId}'].patch, 'scheduleCoverUpdate', '일정 배경 사진 적용 또는 기본 이미지 복원 (현재 방장)');
+coverUpdate.requestBody.content['application/json'].schema = {
+  type: 'object', additionalProperties: false, required: ['coverAssetId', 'expectedVersion'],
+  properties: { expectedVersion: { type: 'integer', minimum: 1 }, coverAssetId: { type: ['string', 'null'], format: 'uuid' } },
+};
+delete coverUpdate.responses['202'];
+const coverState = coverUpdate.responses['200'].content['application/json'];
+coverState.schema = { type: 'object', required: ['coverAssetId', 'version'], properties: {
+  coverAssetId: { type: ['string', 'null'], format: 'uuid' }, version: { type: 'integer' },
+} };
+design.paths['/schedules/{scheduleId}/cover'] = {
+  get: scheduleCoverOperation(design.paths['/groups/{groupId}/cover'].get, 'scheduleCoverStream', '일정 배경 사진 열기 (현재 참여자)'),
+  patch: coverUpdate,
+};
+design.components.schemas.Schedule.properties.coverAssetId = { type: ['string', 'null'], format: 'uuid' };
+design.components.schemas.UploadTask.properties.coverScheduleId = { type: 'string', format: 'uuid' };
+Object.assign(schedule.responses['200'].content['application/json'].schema.properties.plan.items.properties,
+  { photoCount: { type: 'integer', minimum: 0 }, videoCount: { type: 'integer', minimum: 0 } });
 await writeFile(new URL('openapi.json', dir), JSON.stringify(design, null, 2) + '\n');

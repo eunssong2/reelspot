@@ -12,6 +12,7 @@ import {
   activity,
   avatarVersion,
   cleanup,
+  cleanupCover,
   deleteFile,
   fileAccess,
   groupAccess,
@@ -46,7 +47,7 @@ export async function taskDto(c: Context, t: any) {
     clientFileId: t.client_file_id,
     targetType: t.cover_group_id ? 'cover' : t.avatar_user_id ? 'avatar' : 'record',
     ...(t.cover_group_id
-      ? { coverGroupId: t.cover_group_id }
+      ? { coverGroupId: t.cover_group_id, ...(t.cover_schedule_id ? { coverScheduleId: t.cover_schedule_id } : {}) }
       : t.avatar_user_id
         ? { avatarUserId: t.avatar_user_id }
         : { submissionId: t.submission_id }),
@@ -158,19 +159,52 @@ export async function assetReply(c: Context, mediaId: string, variant: string): 
     },
   };
 }
-export const recordHandlers: Record<string, Handler> = {
-  coverStream: async (c) => {
-    const g = await groupAccess(c, c.params.groupId);
-    demand(g.cover_asset_id, 'NOT_FOUND', 404);
+async function prepareCover(c: Context, groupId: string, scheduleId: string | null) {
+    const f = c.body.file;
+    demand(
+      f.declaredBytes <= 50000000 &&
+        ['image/jpeg', 'image/png', 'image/heic', 'image/heif', 'image/webp'].includes(f.mime) &&
+        /^[a-f0-9]{64}$/.test(f.fingerprint),
+      'FILE_INVALID',
+    );
+    const t = await one(
+      c.db,
+      `INSERT INTO upload_tasks(cover_group_id,author_user_id,client_file_id,kind,fingerprint,checksum,reserved_bytes,declared_bytes,quarantine_key,transport_expires_at,declared_mime,file_name,cover_schedule_id) VALUES($1,$2,$3,'photo',$4,$4,$5,$5,$6,now()+interval '24 hours',$7,$8,$9) RETURNING *`,
+      [
+        groupId,
+        c.actor.id,
+        randomUUID(),
+        f.fingerprint,
+        f.declaredBytes,
+        `quarantine/${randomUUID()}`,
+        f.mime,
+        f.name,
+        scheduleId,
+      ],
+    );
+    await c.db.query('UPDATE groups SET reserved_bytes=reserved_bytes+$2 WHERE id=$1', [
+      groupId,
+      f.declaredBytes,
+    ]);
+    return taskDto(c, t);
+}
+async function coverFile(c: Context, assetId: string) {
     const a = await one(
       c.db,
       "SELECT * FROM assets WHERE id=$1 AND state='ready' AND location_verified_absent AND moderation_state='passed'",
-      [g.cover_asset_id],
+      [assetId],
     );
     demand(a, 'MODERATION_RESTRICTED', 403);
     return {
       file: { path: objects.path(a.object_key), mime: a.probe_result.mime, bytes: a.bytes },
     };
+}
+
+export const recordHandlers: Record<string, Handler> = {
+  coverStream: async (c) => {
+    const g = await groupAccess(c, c.params.groupId);
+    demand(g.cover_asset_id, 'NOT_FOUND', 404);
+    return coverFile(c, g.cover_asset_id);
   },
   avatarStream: async (c) => {
     const u = await one(c.db, 'SELECT * FROM users WHERE id=$1', [c.params.userId]);
@@ -296,33 +330,40 @@ export const recordHandlers: Record<string, Handler> = {
     };
   },
   coverPrepare: async (c) => {
-    const g = await groupAccess(c, c.params.groupId, true),
-      f = c.body.file;
-    demand(
-      f.declaredBytes <= 50000000 &&
-        ['image/jpeg', 'image/png', 'image/heic', 'image/heif', 'image/webp'].includes(f.mime) &&
-        /^[a-f0-9]{64}$/.test(f.fingerprint),
-      'FILE_INVALID',
-    );
-    const t = await one(
-      c.db,
-      `INSERT INTO upload_tasks(cover_group_id,author_user_id,client_file_id,kind,fingerprint,checksum,reserved_bytes,declared_bytes,quarantine_key,transport_expires_at,declared_mime,file_name) VALUES($1,$2,$3,'photo',$4,$4,$5,$5,$6,now()+interval '24 hours',$7,$8) RETURNING *`,
-      [
-        g.id,
-        c.actor.id,
-        randomUUID(),
-        f.fingerprint,
-        f.declaredBytes,
-        `quarantine/${randomUUID()}`,
-        f.mime,
-        f.name,
-      ],
-    );
-    await c.db.query('UPDATE groups SET reserved_bytes=reserved_bytes+$2 WHERE id=$1', [
-      g.id,
-      f.declaredBytes,
-    ]);
-    return taskDto(c, t);
+    const group = await groupAccess(c, c.params.groupId, true);
+    return prepareCover(c, group.id, null);
+  },
+  scheduleCoverPrepare: async (c) => {
+    const schedule = await scheduleAccess(c, c.params.scheduleId, true, true);
+    demand(!isExpired(schedule), 'EXPIRED', 410);
+    return prepareCover(c, schedule.group_id, schedule.id);
+  },
+  scheduleCoverUpdate: async (c) => {
+    const schedule = await scheduleAccess(c, c.params.scheduleId, true, true);
+    demand(!isExpired(schedule), 'EXPIRED', 410);
+    version(schedule, c.body.expectedVersion);
+    const assetId = c.body.coverAssetId;
+    if (assetId) {
+      const owned = await one(c.db, `SELECT 1 FROM assets a
+        JOIN upload_tasks t ON a.object_key LIKE 'assets/' || t.id::text || '/%'
+        WHERE a.id=$1 AND a.state='ready' AND a.variant='sanitized_original'
+        AND a.location_verified_absent AND a.moderation_state='passed'
+        AND t.cover_schedule_id=$2 AND t.state='complete'`, [assetId, schedule.id]);
+      demand(owned, 'FILE_INVALID');
+    }
+    const updated = await one(c.db, 'UPDATE schedules SET cover_asset_id=$2,version=version+1 WHERE id=$1 RETURNING version', [schedule.id, assetId]);
+    if (schedule.cover_asset_id && schedule.cover_asset_id !== assetId) {
+      await cleanupCover(c, schedule.cover_asset_id);
+      await c.db.query("UPDATE assets SET state='delete_pending' WHERE id=$1", [schedule.cover_asset_id]);
+    }
+    await activity(c, schedule.group_id);
+    return { coverAssetId: assetId, version: Number(updated.version) };
+  },
+  scheduleCoverStream: async (c) => {
+    const schedule = await scheduleAccess(c, c.params.scheduleId);
+    demand(!isExpired(schedule), 'EXPIRED', 410);
+    demand(schedule.cover_asset_id, 'NOT_FOUND', 404);
+    return coverFile(c, schedule.cover_asset_id);
   },
   avatarPrepare: async (c) => {
     demand(c.actor.status === 'active', 'ACCESS_REVOKED', 403);

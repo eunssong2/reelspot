@@ -44,13 +44,13 @@ after(async () => {
   await app.close();
   await pool.end();
 });
-async function call(method: string, path: string, body?: any, token?: string) {
+async function call(method: string, path: string, body?: any, token?: string, key = randomUUID()) {
   const r = await app.inject({
     method: method as any,
     url: '/v1' + path,
     headers: {
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      'Idempotency-Key': randomUUID(),
+      'Idempotency-Key': key,
     },
     payload: body,
   });
@@ -96,6 +96,36 @@ const tz = 'Asia/Seoul';
 async function detail(sid: string, token: string) {
   return ok('GET', `/schedules/${sid}`, undefined, token);
 }
+test('기존 일정에 불연속 날짜를 멱등하게 추가하고 충돌은 일괄 거부', { skip: !enabled }, async () => {
+  const owner = await user(), member = await user();
+  const g = await ok('POST', '/groups', {
+    name: '선택 날짜 검수', firstSchedule: { title: '원래 일정', startDate: '2026-12-08', endDate: '2026-12-08', timezone: tz },
+  }, owner.token);
+  const invite = await ok('POST', `/groups/${g.group.id}/invites`, {}, owner.token);
+  await ok('POST', '/invitations/join', { tokenOrCode: invite.code }, member.token);
+  const path = `/schedules/${g.firstSchedule.id}/days`;
+  const body = { expectedVersion: g.firstSchedule.version, dates: ['2026-12-12', '2026-12-03'] };
+  await fail('POST', path, body, member.token, 403, 'FORBIDDEN');
+  const key = randomUUID();
+  const added = await call('POST', path, body, owner.token, key);
+  assert.equal(added.status, 200, JSON.stringify(added.data));
+  checkResponse('POST', path, 200, added.data);
+  assert.deepEqual((await call('POST', path, body, owner.token, key)).data, added.data);
+  assert.deepEqual(added.data.days.map((d: any) => [d.date, d.dayNo]), [
+    ['2026-12-03', 1], ['2026-12-08', 2], ['2026-12-12', 3],
+  ]);
+  assert.equal(added.data.schedule.startDate, '2026-12-03');
+  assert.equal(added.data.schedule.endDate, '2026-12-12');
+  await fail('POST', path, { ...body, dates: ['2026-12-09'] }, owner.token, 409, 'VERSION_CONFLICT');
+  await ok('POST', `/groups/${g.group.id}/schedules`, {
+    title: '중간 빈 날에만 생기는 일정', startDate: '2026-12-05', endDate: '2026-12-05', timezone: tz,
+  }, owner.token);
+  await fail('POST', path, {
+    expectedVersion: added.data.schedule.version, dates: ['2026-12-05', '2026-12-11'],
+  }, owner.token, 409, 'SCHEDULE_DATE_TAKEN');
+  const fresh = await detail(g.firstSchedule.id, owner.token);
+  assert.deepEqual(fresh.days, added.data.days);
+});
 test('일정=일차 묶음: 날짜 중복 거부·일차 이동·취소·삭제', { skip: !enabled }, async (t) => {
   const a = await user(),
     b = await user();

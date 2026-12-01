@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 const { searchPlaces } = await import('../server/adapters/places.js');
-test('카카오 카테고리 검색·현재 영역·검색어 검색·무료 한도 오류', async (t) => {
+test('카카오 카테고리 검색·현재 영역·검색어 검색·공급자 한도 오류', async (t) => {
   const previous = { provider: process.env.PLACES_PROVIDER, key: process.env.KAKAO_REST_KEY };
   process.env.PLACES_PROVIDER = 'kakao';
   process.env.KAKAO_REST_KEY = 'fixture-key';
@@ -16,7 +16,7 @@ test('카카오 카테고리 검색·현재 영역·검색어 검색·무료 한
   });
   let sent: URL;
   let quota = false;
-  const guard = { reserve: t.mock.fn(async () => {}), block: t.mock.fn(async () => {}) };
+  const guard = { ensureAvailable: t.mock.fn(async () => {}), block: t.mock.fn(async () => {}) };
   t.mock.method(globalThis, 'fetch', async (input: any, options: any) => {
     sent = new URL(String(input));
     assert.equal(options.headers.Authorization, 'KakaoAK fixture-key');
@@ -60,12 +60,14 @@ test('카카오 카테고리 검색·현재 영역·검색어 검색·무료 한
   );
   t.mock.method(globalThis, 'fetch', async () => Response.json({ code: -10 }, { status: 400 }));
   await assert.rejects(searchPlaces({ query: '경복궁' }, guard), (e: any) => e.code === 'PROVIDER_QUOTA_EXCEEDED');
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ code: -11 }, { status: 400 }));
+  await assert.rejects(searchPlaces({ query: '경복궁' }, guard), (e: any) => e.code === 'PROVIDER_QUOTA_EXCEEDED');
   t.mock.method(globalThis, 'fetch', async () => Response.json({ code: -2 }, { status: 400 }));
   await assert.rejects(searchPlaces({ query: '경복궁' }, guard), (e: any) => e.code === 'PROVIDER_UNAVAILABLE');
   await assert.rejects(
     searchPlaces({ query: '', category: 'all', center: '127,37.5' }, guard),
     (e: any) => e.code === 'VALIDATION_ERROR',
   );
-  assert.equal(guard.reserve.mock.callCount(), 6);
-  assert.equal(guard.block.mock.callCount(), 2);
+  assert.equal(guard.ensureAvailable.mock.callCount(), 7);
+  assert.equal(guard.block.mock.callCount(), 3);
 });

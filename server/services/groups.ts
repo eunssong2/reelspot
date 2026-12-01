@@ -198,7 +198,7 @@ export const groupHandlers: Record<string, Handler> = {
       demand(
         await one(
           c.db,
-          "SELECT 1 FROM assets WHERE id=$1 AND cover_group_id=$2 AND state='ready' AND location_verified_absent AND moderation_state='passed'",
+          "SELECT 1 FROM assets WHERE id=$1 AND cover_group_id=$2 AND state='ready' AND location_verified_absent AND moderation_state='passed' AND NOT EXISTS(SELECT 1 FROM upload_tasks t WHERE t.cover_group_id=$2 AND t.cover_schedule_id IS NOT NULL AND assets.object_key LIKE 'assets/' || t.id::text || '/%')",
           [c.body.coverAssetId, g.id],
         ),
         'FILE_INVALID',
@@ -278,6 +278,13 @@ export const groupHandlers: Record<string, Handler> = {
     // Days first; dates outside the days stay visible only while they still hold visits.
     const dates = [...new Set([...dayDates, ...visits.map((v) => v.visit_date)])].sort();
     const r = retention(s.end_date);
+    const counts = isExpired(s) ? [] : await rows(c.db, `SELECT m.record_date AS date,
+      count(*) FILTER (WHERE m.kind='photo')::int photos,
+      count(*) FILTER (WHERE m.kind='video')::int videos
+      FROM media m WHERE m.schedule_id=$1 AND m.access_state='available'
+      AND NOT EXISTS (SELECT 1 FROM personal_blocks b WHERE b.blocker_user_id=$2 AND b.blocked_user_id=m.author_user_id)
+      GROUP BY m.record_date`, [s.id, c.actor.id]);
+    const mediaCounts = new Map(counts.map((count) => [count.date, count]));
     return {
       schedule: scheduleDto(s),
       days,
@@ -294,9 +301,34 @@ export const groupHandlers: Record<string, Handler> = {
         visitCount: visits.filter((v) => v.visit_date === d).length,
         visitLimit: 15,
         outsideRange: !dayDates.has(d),
+        photoCount: mediaCounts.get(d)?.photos ?? 0,
+        videoCount: mediaCounts.get(d)?.videos ?? 0,
       })),
       version: Number(s.version),
     };
+  },
+  scheduleDaysAdd: async (c) => {
+    const s = await scheduleAccess(c, c.params.scheduleId, true, true);
+    demand(!isExpired(s), 'EXPIRED', 410);
+    version(s, c.body.expectedVersion);
+
+    const dates = (c.body.dates as string[]).map(date).sort();
+    const existing = await rows(c.db, 'SELECT day_date FROM schedule_days WHERE schedule_id=$1', [s.id]);
+    const used = new Set(existing.map((day) => day.day_date));
+    const duplicates = dates.filter((day) => used.has(day));
+    demand(!duplicates.length, 'SCHEDULE_DATE_TAKEN', 409, {
+      dates: duplicates,
+      schedules: [{ id: s.id, title: s.title }],
+    });
+    demand(existing.length + dates.length <= 30, 'SCHEDULE_DAY_LIMIT', 409, { limit: 30 });
+    await requireFreeDates(c, s.group_id, dates, s.id);
+
+    await c.db.query(
+      'INSERT INTO schedule_days(schedule_id,group_id,day_date) SELECT $1,$2,d FROM unnest($3::date[]) d',
+      [s.id, s.group_id, dates],
+    );
+    await syncEnvelope(c, s.id);
+    return dayResult(c, s.id, false);
   },
   scheduleUpdate: async (c) => {
     const s = await scheduleAccess(c, c.params.scheduleId, true, true);
@@ -371,7 +403,8 @@ export const groupHandlers: Record<string, Handler> = {
   scheduleDelete: async (c) => {
     const s = await scheduleAccess(c, c.params.scheduleId, true);
     version(s, c.body.expectedVersion);
-    await c.db.query("UPDATE schedules SET status='deleted',version=version+1 WHERE id=$1", [s.id]);
+    await c.db.query("UPDATE schedules SET status='deleted',cover_asset_id=NULL,version=version+1 WHERE id=$1", [s.id]);
+    if (s.cover_asset_id) await cleanupCover(c, s.cover_asset_id);
     const v = await rows(
       c.db,
       'UPDATE visits SET deleted_at=now(),position=NULL,version=version+1 WHERE schedule_id=$1 AND deleted_at IS NULL RETURNING id',
@@ -482,7 +515,8 @@ export const groupHandlers: Record<string, Handler> = {
       day.day_date,
     ]);
     if (!(await one(c.db, 'SELECT 1 FROM schedule_days WHERE schedule_id=$1 LIMIT 1', [s.id]))) {
-      await c.db.query("UPDATE schedules SET status='deleted',version=version+1 WHERE id=$1", [s.id]);
+      await c.db.query("UPDATE schedules SET status='deleted',cover_asset_id=NULL,version=version+1 WHERE id=$1", [s.id]);
+      if (s.cover_asset_id) await cleanupCover(c, s.cover_asset_id);
       await c.db.query(
         'UPDATE visits SET deleted_at=now(),position=NULL,version=version+1 WHERE schedule_id=$1 AND deleted_at IS NULL',
         [s.id],
@@ -770,13 +804,16 @@ export const groupHandlers: Record<string, Handler> = {
     return invitationDto(i);
   },
   inviteCurrent: async (c) => {
-    await groupAccess(c, c.params.groupId);
+    const group = await groupAccess(c, c.params.groupId);
     const current = await one(c.db, "SELECT * FROM invitations WHERE group_id=$1 AND revoked_at IS NULL AND expires_at>now() AND use_count<max_uses ORDER BY issued_at DESC LIMIT 1", [c.params.groupId]);
-    return current ? invitationDto(current) : groupHandlers.inviteCreate(c);
+    if (current) return invitationDto(current);
+    demand(c.body.automatic !== true || !group.invite_rotation_paused, 'INVITE_ROTATION_PAUSED', 409);
+    return groupHandlers.inviteCreate(c);
   },
   invitesList: async (c) => {
-    await groupAccess(c, c.params.groupId);
+    const group = await groupAccess(c, c.params.groupId);
     return {
+      rotationPaused: group.invite_rotation_paused === true,
       invites: (
         await rows(c.db, 'SELECT * FROM invitations WHERE group_id=$1 ORDER BY issued_at DESC', [
           c.params.groupId,
@@ -977,6 +1014,7 @@ export const groupHandlers: Record<string, Handler> = {
       "UPDATE groups SET status='closed',closed_at=now(),cover_asset_id=NULL,version=version+1 WHERE id=$1",
       [g.id],
     );
+    await c.db.query('UPDATE schedules SET cover_asset_id=NULL WHERE group_id=$1 AND cover_asset_id IS NOT NULL', [g.id]);
     for (const asset of await rows(
       c.db,
       "SELECT id FROM assets WHERE cover_group_id=$1 AND variant='sanitized_original' AND state<>'purged'",

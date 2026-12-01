@@ -80,8 +80,7 @@ API 계약을 바꾸면 `npm run contracts`로 `contracts/generated.ts`를 다�
 | `GOOGLE_CLIENT_ID` | 서버가 검증하는 Google ID 토큰 audience |
 | `KAKAO_APP_ID` | 카카오 access token의 발급 앱 검증 |
 | `KAKAO_REST_KEY` | 서버의 카카오 장소 검색과 로그인 코드 교환. REST 키는 서버에만 보관 |
-| `KAKAO_PLACES_FREE_QUOTA_CONFIRMED`, `KAKAO_PLACES_DAILY_LIMIT`, `KAKAO_PLACES_MONTHLY_LIMIT` | F09. 무료 쿼터 적용·유료 추가 사용 OFF·한국 시각 자정의 일간/월간 초기화를 확인한 환경에서만 `true`로 설정하고 이 API에 배정한 무료 요청 수를 입력 |
-| `KAKAO_PLACES_RESET_CONFIRMED_AT` | 카카오가 400/-10 또는 429를 반환한 뒤 실제 쿼터 초기화를 확인한 RFC 3339 시각. 차단 기록 이후의 확인 시각을 API 런타임 설정에 반영해야 재개 |
+| `KAKAO_PLACES_RESET_CONFIRMED_AT` | F09. 카카오가 한도 초과(400/-10, 400/-11 또는 429)를 반환하면 검색을 중단한다. 차단 이후 카카오 콘솔에서 이용 가능 상태를 확인한 RFC 3339 시각을 API에 적용하면 재개한다. 검색 개방에는 카카오 REST 키를 사용한다. |
 | `KAKAO_CLIENT_SECRET`, `KAKAO_REDIRECT_URI` | 서버 로그인 비밀키와 등록한 콜백 주소 |
 | `MODERATION_MODE=review` | 엔진이 없거나 실패하면 비공개 운영 검토 |
 | `MODERATION_URL`, `MODERATION_TOKEN` | 판정 어댑터. 텍스트는 JSON, 미디어는 multipart로 전달, `{verdict: passed\|review\|rejected}` 반환 |

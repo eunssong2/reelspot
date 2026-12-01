@@ -21,6 +21,7 @@ export const operationKinds: Record<string, string> = {
   groupUpdate: 'group_update',
   profilePatch: 'profile_patch',
   scheduleCreate: 'schedule_create',
+  scheduleDaysAdd: 'schedule_days_add',
   scheduleUpdate: 'schedule_update',
   planUpdate: 'plan_update',
   dayUpdate: 'day_update',

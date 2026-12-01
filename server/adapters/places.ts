@@ -73,7 +73,7 @@ export async function searchPlaces(q: Record<string, any>, quota = kakaoPlaceSea
         u.searchParams.set('y', String(center[1]));
       }
       if (q.sort === 'distance') u.searchParams.set('sort', 'distance');
-      await quota.reserve();
+      await quota.ensureAvailable();
       const r = await fetch(u, {
         headers: { Authorization: `KakaoAK ${key}` },
         signal: AbortSignal.timeout(10000),
@@ -81,8 +81,8 @@ export async function searchPlaces(q: Record<string, any>, quota = kakaoPlaceSea
       const providerError = r.status === 400
         ? await r.json().catch(() => null) as { code?: unknown } | null
         : null;
-      // Kakao Maps documents HTTP 400 / -10 for exhausted free quota.
-      if (r.status === 429 || providerError?.code === -10 || providerError?.code === '-10') {
+      // Kakao returns -10 for a request quota and -11 for a paid spending limit.
+      if (r.status === 429 || ['-10', '-11'].includes(String(providerError?.code))) {
         await quota.block();
         throw new DomainError('PROVIDER_QUOTA_EXCEEDED', 429);
       }

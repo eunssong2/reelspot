@@ -6,7 +6,7 @@ import { decrypt } from '../core/crypto.js';
 import { moderate } from '../adapters/moderation.js';
 import { objects } from '../adapters/object-store.js';
 import { prepareMedia } from './media.js';
-import { activity, cleanup, taskAccess, taskGroupId } from '../services/access.js';
+import { activity, cleanup, cleanupCover, taskAccess, taskGroupId } from '../services/access.js';
 import { newCase, notify } from '../services/operations.js';
 import { dispatch } from '../api/dispatch.js';
 const makeContext = (db: any, actor: any, opId: string): Context => ({
@@ -256,13 +256,27 @@ export async function expireMedia() {
       'SELECT id,version FROM reports_and_cases WHERE evidence_delete_at<=now() AND evidence_ref IS NOT NULL',
     ))
       await cleanup(c, 'evidence', r.id, Number(r.version));
+    const expiredCovers = await rows(db, `WITH candidates AS (
+      SELECT id,cover_asset_id FROM schedules WHERE cover_asset_id IS NOT NULL
+      AND COALESCE(expires_at,retention_expires(COALESCE(cancelled_end_date,end_date)))<=now()
+      ORDER BY id FOR UPDATE SKIP LOCKED LIMIT 100
+    ) UPDATE schedules s SET cover_asset_id=NULL,version=s.version+1
+      FROM candidates WHERE s.id=candidates.id RETURNING candidates.cover_asset_id`);
+    for (const cover of expiredCovers) await cleanupCover(c, cover.cover_asset_id);
+    for (const cover of await rows(db, `SELECT t.id,t.version FROM upload_tasks t
+      JOIN schedules s ON s.id=t.cover_schedule_id
+      WHERE t.state='complete' AND t.storage_released_at IS NULL
+      AND (s.status='deleted' OR COALESCE(s.expires_at,retention_expires(COALESCE(s.cancelled_end_date,s.end_date)))<=now())
+      AND NOT EXISTS(SELECT 1 FROM cleanup_jobs j WHERE j.target_type='cover_task' AND j.target_id=t.id)
+      ORDER BY t.id LIMIT 100`))
+      await cleanup(c, 'cover_task', cover.id, Number(cover.version));
     await db.query('DELETE FROM reauth_proofs WHERE expires_at<now()');
     await db.query('DELETE FROM kakao_login_flows WHERE expires_at<now()');
     await db.query('DELETE FROM google_login_flows WHERE expires_at<now()');
     await db.query("DELETE FROM login_attempts WHERE expires_at<now()-interval '1 day'");
     const expiredTasks = await rows(
       db,
-      `SELECT t.*,s.group_id FROM upload_tasks t JOIN schedules s ON s.id=t.schedule_id WHERE t.state NOT IN ('complete','cancelled') AND COALESCE(s.expires_at,retention_expires(COALESCE(s.cancelled_end_date,s.end_date)))<=now() ORDER BY t.id FOR UPDATE OF t SKIP LOCKED LIMIT 100`,
+      `SELECT t.*,s.group_id FROM upload_tasks t JOIN schedules s ON s.id=COALESCE(t.schedule_id,t.cover_schedule_id) WHERE t.state NOT IN ('complete','cancelled') AND COALESCE(s.expires_at,retention_expires(COALESCE(s.cancelled_end_date,s.end_date)))<=now() ORDER BY t.id FOR UPDATE OF t SKIP LOCKED LIMIT 100`,
     );
     for (const task of expiredTasks) {
       await db.query('UPDATE groups SET reserved_bytes=reserved_bytes-$2 WHERE id=$1', [
@@ -347,7 +361,9 @@ export async function cleanupOne() {
           db,
           task.avatar_user_id
             ? 'SELECT 1 FROM users u JOIN assets a ON a.id=u.avatar_asset_id WHERE a.object_key LIKE $1'
-            : 'SELECT 1 FROM groups g JOIN assets a ON a.id=g.cover_asset_id WHERE a.object_key LIKE $1',
+            : `SELECT 1 FROM assets a WHERE a.object_key LIKE $1 AND (
+                EXISTS (SELECT 1 FROM groups g WHERE g.cover_asset_id=a.id)
+                OR EXISTS (SELECT 1 FROM schedules s WHERE s.cover_asset_id=a.id))`,
           [`assets/${task.id}/%`],
         );
         if (used) return null;

@@ -39,7 +39,7 @@ test('서울 카카오 검색·거리 정렬·지역 제외·공급자 오류', 
       { id: 'outside', place_name: '경기도', address_name: '경기 성남시', x: '127', y: '37.4' },
     ], meta: { is_end: false } }));
   });
-  const guard = { reserve: async () => {}, block: async () => {} };
+  const guard = { ensureAvailable: async () => {}, block: async () => {} };
   const r = await searchPlaces({ query: '카페', center: '127,37.5', sort: 'distance' }, guard);
   assert.equal(r.provider, 'kakao'); assert.deepEqual(r.places.map((p) => p.id), ['near', 'far']);
   assert.equal(r.excludedOutsideSeoul, 1); assert.equal(r.isEnd, false);
@@ -102,11 +102,11 @@ test('실제 PostgreSQL: 인증 외 누락 기능과 복구 경계', {skip:!enab
       assert.equal(result.searchContext.available,false); assert.ok(result.searchContext.message.includes('직접 등록')); assert.deepEqual(result.places,[]);
     }
   });
-  await t.test('카카오 검색 결과를 방문으로 선택하고 같은 날짜 중복 차단',async (t) => {
+  await t.test('카카오 제공 한도로만 검색을 중단하고 방문 선택·직접 등록·재개 유지',async (t) => {
     const key = process.env.KAKAO_REST_KEY, provider = process.env.PLACES_PROVIDER;
     process.env.KAKAO_REST_KEY = 'fixture-key'; process.env.PLACES_PROVIDER = 'kakao';
     t.after(() => { if (key === undefined) delete process.env.KAKAO_REST_KEY; else process.env.KAKAO_REST_KEY = key; if (provider === undefined) delete process.env.PLACES_PROVIDER; else process.env.PLACES_PROVIDER = provider; });
-    for (const [name, value] of Object.entries({ KAKAO_PLACES_FREE_QUOTA_CONFIRMED: 'false', KAKAO_PLACES_DAILY_LIMIT: '2', KAKAO_PLACES_MONTHLY_LIMIT: '3' })) {
+    for (const [name, value] of Object.entries({ KAKAO_PLACES_FREE_QUOTA_CONFIRMED: 'false', KAKAO_PLACES_DAILY_LIMIT: '1', KAKAO_PLACES_MONTHLY_LIMIT: '1' })) {
       const old = process.env[name];
       process.env[name] = value;
       t.after(() => { if (old === undefined) delete process.env[name]; else process.env[name] = old; });
@@ -120,10 +120,7 @@ test('실제 PostgreSQL: 인증 외 누락 기능과 복구 경계', {skip:!enab
       return new Response(JSON.stringify({ documents: [{id:placeId,place_name:'지도 검증 장소',address_name:'서울',y:'37.5',x:'127'}], meta:{is_end:true} }),{status:200});
     });
     const path = `/places?groupId=${gid}&query=park&category=cafe&center=127,37.5`;
-    assert.equal((await call('GET', path, undefined, a.token)).data.code, 'PLACE_SEARCH_NOT_ENABLED');
-    assert.equal(calls, 0);
-    process.env.KAKAO_PLACES_FREE_QUOTA_CONFIRMED = 'true';
-    await tx(db => db.query('UPDATE kakao_place_search_quota SET day_requests=0,month_requests=0,provider_blocked_at=NULL'));
+    await tx(db => db.query('UPDATE kakao_place_search_quota SET day_requests=10,month_requests=20,provider_blocked_at=NULL'));
     const search = await ok('GET',path,undefined,a.token);
     assert.equal(search.provider,'kakao'); assert.equal(search.places[0].id,placeId);
     const visit = await ok('POST',`/schedules/${sid}/visits`,{visitDate:'2026-11-03',providerPlaceId:placeId},a.token);
@@ -131,24 +128,24 @@ test('실제 PostgreSQL: 인증 외 누락 기능과 복구 경계', {skip:!enab
     const again = await call('POST',`/schedules/${sid}/visits`,{visitDate:'2026-11-03',providerPlaceId:placeId},a.token); assert.equal(again.data.code,'DUPLICATE_VISIT');
     const otherDate = await ok('POST',`/schedules/${sid}/visits`,{visitDate:'2026-11-02',providerPlaceId:placeId},a.token); assert.notEqual(otherDate.id,visit.id);
     const parallel = await Promise.all([call('GET', path, undefined, a.token), call('GET', path, undefined, a.token)]);
-    assert.deepEqual(parallel.map(r => r.status).sort(), [200, 429]);
-    assert.equal(calls, 2);
+    assert.deepEqual(parallel.map(r => r.status), [200, 200]);
+    assert.equal(calls, 3);
+    providerLimit = true;
+    const blocked = await call('GET', path, undefined, a.token);
+    assert.equal(blocked.status, 429);
+    assert.equal(blocked.data.code, 'PROVIDER_QUOTA_EXCEEDED');
+    providerLimit = false;
+    assert.equal((await call('GET', path, undefined, a.token)).data.code, 'PROVIDER_QUOTA_EXCEEDED');
+    assert.equal(calls, 4);
     const manual = await ok('POST', `/schedules/${sid}/visits`, { visitDate:'2026-11-03', manual: {name:'검색 중단 중 직접 등록'} }, a.token);
     assert.equal(manual.lat, null);
     assert.equal((await ok('GET', `/schedules/${sid}`, undefined, a.token)).schedule.id, sid);
-    await tx(db => db.query('UPDATE kakao_place_search_quota SET day_start=CURRENT_DATE-1'));
-    await ok('GET', path, undefined, a.token);
-    assert.equal((await call('GET', path, undefined, a.token)).data.code, 'PROVIDER_QUOTA_EXCEEDED');
-    assert.equal(calls, 3);
-    await tx(db => db.query("UPDATE kakao_place_search_quota SET month_start=(CURRENT_DATE-interval '1 month')::date"));
-    providerLimit = true;
-    assert.equal((await call('GET', path, undefined, a.token)).data.code, 'PROVIDER_QUOTA_EXCEEDED');
-    providerLimit = false;
-    await tx(db => db.query("UPDATE kakao_place_search_quota SET day_requests=0,provider_blocked_at=now()-interval '1 minute'"));
-    assert.equal((await call('GET', path, undefined, a.token)).data.code, 'PROVIDER_QUOTA_EXCEEDED');
-    assert.equal(calls, 4);
     const originalConfirmation = process.env.KAKAO_PLACES_RESET_CONFIRMED_AT;
     t.after(() => { if (originalConfirmation === undefined) delete process.env.KAKAO_PLACES_RESET_CONFIRMED_AT; else process.env.KAKAO_PLACES_RESET_CONFIRMED_AT = originalConfirmation; });
+    process.env.KAKAO_PLACES_RESET_CONFIRMED_AT = new Date(Date.now() + 60_000).toISOString();
+    assert.equal((await call('GET', path, undefined, a.token)).data.code, 'PROVIDER_QUOTA_EXCEEDED');
+    assert.equal(calls, 4);
+    await tx(db => db.query("UPDATE kakao_place_search_quota SET provider_blocked_at=now()-interval '1 minute'"));
     process.env.KAKAO_PLACES_RESET_CONFIRMED_AT = new Date(Date.now() - 1000).toISOString();
     await ok('GET', path, undefined, a.token);
     assert.equal(calls, 5);

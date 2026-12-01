@@ -11,7 +11,7 @@ export async function rotateInvitation() {
       ORDER BY g.id LIMIT 1 FOR UPDATE OF g SKIP LOCKED`);
     if (!g) return false;
     const actor = await one(db, 'SELECT * FROM users WHERE id=$1', [g.owner_user_id]);
-    await groupHandlers.inviteCurrent({ db, actor: { ...actor, sessionId: '' } as any, body: {}, query: {}, headers: {}, params: { groupId: g.id }, opId: randomUUID() });
+    await groupHandlers.inviteCurrent({ db, actor: { ...actor, sessionId: '' } as any, body: { automatic: true }, query: {}, headers: {}, params: { groupId: g.id }, opId: randomUUID() });
     return true;
   });
 }
