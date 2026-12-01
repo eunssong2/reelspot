@@ -1,5 +1,5 @@
 import { createContext, useContext, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 
 import { backgroundOf, captionDefaults, colorOf, entrance, isOverlayVisible, labelDefaults, labelY, PLACE_LABEL_FADE_SEC, placeLabelHoldSec, titleStyleOf } from './appearance';
 import titleLayouts from './title-layouts.json';
@@ -31,6 +31,8 @@ interface FrameProps {
   toast?: string | null;
   scroll?: boolean;
   compact?: boolean;
+  showNotices?: boolean;
+  onBodyLayout?: (event: LayoutChangeEvent) => void;
 }
 
 export const StepNoticeContext = createContext<ReactNode>(null);
@@ -45,7 +47,7 @@ export function RecoveryNotice({ message, label, onPress }: { message: string; l
 }
 
 /** 브이로그 제작 화면 공통 틀: 뒤로가기·제목·닫기 + 단계 표시 + 본문 + 하단 버튼. */
-export function StepFrame({ title, step, stepLabel, context, onBack, onClose, children, footer, toast, scroll = true, compact = false }: FrameProps) {
+export function StepFrame({ title, step, stepLabel, context, onBack, onClose, children, footer, toast, scroll = true, compact = false, showNotices = true, onBodyLayout }: FrameProps) {
   const notices = useContext(StepNoticeContext);
   return (
     <ScreenFrame>
@@ -69,11 +71,14 @@ export function StepFrame({ title, step, stepLabel, context, onBack, onClose, ch
       </View>}
       {scroll ? (
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-          {notices}
+          {showNotices && notices}
           {children}
         </ScrollView>
       ) : (
-        <View style={[styles.content, styles.fill1, compact && { paddingTop: 4, paddingBottom: 4, gap: 4 }]}>{notices}{children}</View>
+        <View onLayout={onBodyLayout} style={[styles.content, styles.fill1, compact && { paddingTop: 4, paddingBottom: 4, gap: 4 }]}>
+          {showNotices && notices}
+          {children}
+        </View>
       )}
       {footer ? <View style={[styles.footer, compact && { paddingTop: 4, paddingBottom: 4 }]}>{footer}</View> : null}
       <Toast message={toast ?? null} bottom={footer ? 110 : 40} />

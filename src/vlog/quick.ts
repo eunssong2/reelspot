@@ -51,5 +51,5 @@ export function runQuickBuild(ctx: StepCtx) {
   if (problem) return ctx.toast(problem);
   ctx.update(() => draft);
   if (skipped) ctx.toast(`길이·개수 한도 때문에 ${skipped}개는 담지 못했어요`);
-  ctx.go({ step: 'preview' });
+  ctx.go({ step: 'generate' });
 }

@@ -25,7 +25,7 @@ interface Props {
 
 /**
  * 브이로그 만들기(기획서 v4). 한 라우트 안에서 단계를 오가며 선택·편집 내용을 모임별 초안에 계속 저장한다.
- * 날짜 선택 → 날짜별 장소 → 장소별 사진·동영상 → 템플릿·순서·자막 → 전체 구성 → 미리보기 → 생성 → 저장.
+ * 직접 편집은 전체 구성과 미리보기를 거친다. 기본 설정으로 만들면 바로 생성으로 간다.
  * 이전 단계로 돌아가거나 닫아도 작성 중인 내용을 잃지 않고, 원본 기록·일정 순서는 바꾸지 않는다.
  */
 export function VlogFlowScreen({ nav, group, days, revalidate, notice }: Props) {
@@ -96,7 +96,10 @@ export function VlogFlowScreen({ nav, group, days, revalidate, notice }: Props) 
       }
       return next;
     }),
-    go: (c) => { startEditing(c); setStack((s) => [...s, c]); },
+    go: (c) => {
+      startEditing(c);
+      setStack((s) => c.step === 'generate' && s.at(-1)?.step === 'generate' ? s : [...s, c]);
+    },
     replace: (c) => { startEditing(c); setStack((s) => [...s.slice(0, -1), c]); },
     returnToEdit: cursor.editTool,
     history: { undo: () => travelHistory('past'), redo: () => travelHistory('future'), canUndo: historyCounts.past > 0, canRedo: historyCounts.future > 0 },

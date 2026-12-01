@@ -45,6 +45,16 @@ test('preview stays outside settings scroll and shrinks while keyboard is shown'
   expect(preview().props.style.width).toBeLessThan(width);
   await act(async () => Keyboard.emit('keyboardDidHide')); expect(preview().props.style.width).toBe(width);
 });
+test('a short editor reserves room for scrolling and keeps its scene controls and captions in that scroll', async () => {
+  await mount();
+  const find = (id: string) => tree.root.findAll((node: any) => node.props.testID === id)[0];
+  const body = tree.root.findAll((node: any) => node.type === 'View' && typeof node.props.onLayout === 'function')[0];
+  await act(async () => body.props.onLayout({ nativeEvent: { layout: { height: 200 } } }));
+  expect(find('vlog-edit-preview').props.style.height).toBeLessThanOrEqual(100);
+  const settings = find('vlog-edit-settings');
+  const buttons = settings.findAll((node: any) => node.type === 'Pressable').map((node: any) => node.props.accessibilityLabel);
+  expect(buttons).toEqual(expect.arrayContaining(['▶ 장면 재생', '장면 2', expect.stringContaining('이 장면 자막')]));
+});
 test.each(['sequence', 'split'])('%s edits preserve the selected media frame and support transition none', async (mode) => {
   await mount(mode);
   await act(async () => header('화면 맞춤').props.onPress()); await press('맞춤');

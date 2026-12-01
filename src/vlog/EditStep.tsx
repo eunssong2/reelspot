@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { Keyboard, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { OverlayGesture, VlogChoices, VlogNumber } from './OverlayControls';
@@ -39,7 +39,7 @@ import {
   type FontId,
   type PlaceSetting,
 } from './model';
-import { FooterButtons, Heading, SceneCanvas, StateCard, StepFrame, TransitionStage } from './parts';
+import { FooterButtons, Heading, SceneCanvas, StateCard, StepFrame, StepNoticeContext, TransitionStage } from './parts';
 import { MOTIONS, motionOf } from './motion';
 import { useSplitCellDrag } from './useSplitCellDrag';
 
@@ -52,12 +52,15 @@ const patch = (ctx: StepCtx, placeKey: string, change: Partial<PlaceSetting>) =>
 
 /** 4단계: 장면 순서·자막·날짜/장소명 표시·글씨체를 정하고 장소를 완료한다. */
 export function EditStep({ ctx, placeKey }: { ctx: StepCtx; placeKey?: string }) {
-  const { width, height } = useWindowDimensions();
+  const { width, height, fontScale = 1 } = useWindowDimensions();
   const [keyboardOpen, setKeyboardOpen] = useState(false);
+  const [editorHeight, setEditorHeight] = useState<number>();
+  const notices = useContext(StepNoticeContext);
   const settingsScroll = useRef<ScrollView>(null);
   const captionY = useRef(0);
   const captionBodyY = useRef(0);
   const captionFocused = useRef(false);
+  const captionJustOpened = useRef(false);
   const revealCaption = () => {
     if (captionFocused.current) settingsScroll.current?.scrollTo({ y: captionY.current + captionBodyY.current, animated: true });
   };
@@ -117,7 +120,11 @@ export function EditStep({ ctx, placeKey }: { ctx: StepCtx; placeKey?: string })
 
   const maxW = Math.min(width, 430) - GUTTER * 2;
   const aspect = aspectOf(scene?.aspect);
-  const previewW = fitWidth(aspect.id, Math.min(keyboardOpen ? 40 : height < 700 ? 85 : 130, maxW * 0.5), maxW);
+  const preferredPreviewW = fitWidth(aspect.id, Math.min(keyboardOpen ? 40 : height < 700 ? 85 : 130, maxW * 0.5), maxW);
+  // 제목과 하단 버튼 사이의 실제 높이에서 여백을 빼고, 절반 이상을 편집에 남긴다.
+  const previewW = editorHeight === undefined
+    ? preferredPreviewW
+    : Math.max(1, Math.min(preferredPreviewW, (editorHeight - 48) * aspect.ratio / 2));
   const cellDrag = useSplitCellDrag({
     rects: scene?.template?.rects,
     width: previewW,
@@ -265,6 +272,7 @@ export function EditStep({ ctx, placeKey }: { ctx: StepCtx; placeKey?: string })
   const nextPlace = places[places.findIndex(({ place }) => place.key === key)+1];
   const modeLabel = split ? `${scene.clips.length}분할 · 칸 배치 편집 ›` : '이어 재생 · 순서 편집 ›';
   const dateStr = found.day.date.replace(/-/g, '.');
+  const sceneAction = [styles.sceneAction, { flexBasis: 120 * fontScale + 16 }];
 
   return (
     <StepFrame
@@ -275,20 +283,12 @@ export function EditStep({ ctx, placeKey }: { ctx: StepCtx; placeKey?: string })
       onBack={ctx.back}
       onClose={ctx.close}
       toast={ctx.toastMessage}
-      // 미리보기는 위에 고정하고 설정만 스크롤한다(아래 설정을 바꾸면서 효과를 바로 보려고).
       scroll={false}
       compact={keyboardOpen}
+      showNotices={false}
+      onBodyLayout={({ nativeEvent }) => setEditorHeight(nativeEvent.layout.height)}
       footer={<FooterButtons label="이 장소 완료" onPress={complete} />}
     >
-      {!keyboardOpen && <Pressable style={{ minWidth: 48, minHeight: 48, justifyContent: 'center' }} onPress={() => setOrderOpen(true)} accessibilityRole="button" hitSlop={8} disabled={media.length < 2}>
-        <Heading title={media.length < 2 ? '단일 재생' : modeLabel} />
-      </Pressable>}
-
-      {!keyboardOpen && <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
-        <ActionButton label={rangeTime === null ? '▶ 장면 재생' : '장면 정지'} tone="secondary" onPress={playClip} />
-        {!!splitTemplatesFor(media.length).length && <ActionButton label="템플릿 바꾸기" tone="secondary"
-          onPress={() => ctx.go({ step: 'template', placeKey: key, editTool: true })} />}
-      </View>}
       <View style={styles.center}>
         <View ref={cellDrag.preview} collapsable={false} {...cellDrag.panHandlers} testID="vlog-edit-preview" style={{ width: previewW, height: previewW / aspectOf(scene.aspect).ratio, overflow: 'hidden' }}>
         <View style={{ width: canvasW, transform: [{ scale: previewScale }], transformOrigin: 'top left' }}>
@@ -317,12 +317,26 @@ export function EditStep({ ctx, placeKey }: { ctx: StepCtx; placeKey?: string })
             else setSticker(dragging, value);
           }} />}
         </View>
-        {!keyboardOpen && ctx.history && <View style={{ flexDirection: 'row', gap: 6 }}>
-          <ActionButton label="되돌리기" disabled={!ctx.history.canUndo} tone="secondary" onPress={ctx.history.undo} />
-          <ActionButton label="다시 적용" disabled={!ctx.history.canRedo} tone="secondary" onPress={ctx.history.redo} />
-        </View>}
       </View>
 
+      <ScrollView ref={settingsScroll} testID="vlog-edit-settings" onLayout={revealCaption}
+        keyboardShouldPersistTaps="handled" style={styles.settings} contentContainerStyle={styles.settingsContent}>
+      {notices}
+      {!keyboardOpen && <Pressable style={{ minWidth: 48, minHeight: 48, justifyContent: 'center' }} onPress={() => setOrderOpen(true)} accessibilityRole="button" hitSlop={8} disabled={media.length < 2}>
+        <Heading title={media.length < 2 ? '단일 재생' : modeLabel} />
+      </Pressable>}
+
+      {!keyboardOpen && <View style={styles.sceneActions}>
+        <View style={styles.sceneActionRow}>
+          <ActionButton label={rangeTime === null ? '▶ 장면 재생' : '장면 정지'} tone="secondary" onPress={playClip} style={sceneAction} />
+          {!!splitTemplatesFor(media.length).length && <ActionButton label="템플릿 바꾸기" tone="secondary"
+            onPress={() => ctx.go({ step: 'template', placeKey: key, editTool: true })} style={sceneAction} />}
+        </View>
+        {ctx.history && <View style={styles.sceneActionRow}>
+          <ActionButton label="되돌리기" disabled={!ctx.history.canUndo} tone="secondary" onPress={ctx.history.undo} style={sceneAction} />
+          <ActionButton label="다시 적용" disabled={!ctx.history.canRedo} tone="secondary" onPress={ctx.history.redo} style={sceneAction} />
+        </View>}
+      </View>}
       {!keyboardOpen && (split ? (
         <View style={styles.navRow}>
           <Text style={styles.navText}>장면 1 / 1  {scene.seconds}초</Text>
@@ -356,11 +370,44 @@ export function EditStep({ ctx, placeKey }: { ctx: StepCtx; placeKey?: string })
           <SafeImage source={clip.image} style={StyleSheet.absoluteFill} />
         </Pressable>)}
       </ScrollView>}
-
-      <ScrollView ref={settingsScroll} testID="vlog-edit-settings" onLayout={revealCaption} keyboardShouldPersistTaps="handled" style={styles.settings} contentContainerStyle={styles.settingsContent} showsVerticalScrollIndicator={false}>
       {nextPlace && <ActionButton label="다음 장소 편집" tone="secondary" onPress={() => ctx.replace({
         step: resolveMedia(ctx.draft, nextPlace.place).media.length ? 'edit' : 'media', placeKey: nextPlace.place.key,
       })} />}
+      <Accordion
+        id="caption"
+        onBodyLayout={(event) => {
+          captionBodyY.current = event.nativeEvent.layout.y;
+          if (captionJustOpened.current) {
+            captionJustOpened.current = false;
+            settingsScroll.current?.scrollTo({ y: captionY.current, animated: true });
+          } else revealCaption();
+        }}
+        onLayout={(event) => { captionY.current = event.nativeEvent.layout.y; revealCaption(); }}
+        open={openSec === 'caption'}
+        onToggle={(id) => { captionJustOpened.current = openSec !== id; toggleSec(id); }}
+        title={split ? '이 장면 자막 (선택) · 분할 화면 전체에 1개' : '이 장면 자막 (선택)'}
+        summary={lines.find((line) => line.text.trim())?.text || '없음'}
+      >
+        {lines.map((line, index) => <View key={index} style={{ gap: 3 }}>
+          <TextInput onFocus={() => { captionFocused.current = true; revealCaption(); }}
+            onBlur={() => { captionFocused.current = false; }} value={line.text}
+            onChangeText={(text) => setLine(index, { text })} placeholder={index ? `자막 ${index+1}` : '자막을 입력하세요'}
+            placeholderTextColor={colors.textMuted} maxLength={40} style={styles.input}
+            accessibilityLabel={index === 0 ? '이 장면 자막' : `자막 ${index+1}`} />
+          <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+            <VlogNumber label={`자막 ${index+1} 시작(초)`} value={line.from} min={0} max={Math.max(0, line.to-.1)} precision={2} onChange={(from) => setLine(index, { from })} />
+            <VlogNumber label={`자막 ${index+1} 끝(초)`} value={line.to} min={line.from+.05} max={partLength} precision={2} onChange={(to) => setLine(index, { to })} />
+            {lines.length > 1 && <ActionButton label={`자막 ${index+1} 지우기`} tone="secondary" onPress={() => setCaptionLines(lines.filter((_, i) => i !== index))} />}
+          </View>
+        </View>)}
+        {lines.length < 3 && <ActionButton label="자막 줄 추가" tone="secondary"
+          onPress={() => setCaptionLines(splitCaptionTime([...lines, { text: '', from: 0, to: partLength }], partLength))} />}
+        {lines.length > 1 && <ActionButton label="자막 구간 균등 분할" tone="secondary" onPress={() => setCaptionLines(splitCaptionTime(lines, partLength))} />}
+        {copyUndo?.place === key && copyUndo.source === captionKey
+          ? <ActionButton label="뒤 장면 적용 취소" tone="secondary" onPress={undoCopy} />
+          : !split && idx < scene.clips.length-1 && <ActionButton label="뒤 장면에도 자막 넣기" tone="secondary" onPress={copyLater} />}
+      </Accordion>
+
       {media.some((item) => item.item.kind === 'photo') && <Accordion
         id="photo-motion" title="사진 움직임" summary={motionOf(setting.motion ?? ctx.draft.motion).label}
         open={openSec === 'photo-motion'} onToggle={() => toggleSec('photo-motion')}>
@@ -515,35 +562,6 @@ export function EditStep({ ctx, placeKey }: { ctx: StepCtx; placeKey?: string })
         onValueChange={(pin) => setGlobal({ placeLabel: { ...placeLabel, pin } })} /></Row>
       <Row label="장면 시작에만 표시" value=""><Switch accessibilityLabel="장면 시작에만 장소 라벨 표시" value={placeLabel.onlyAtStart}
         onValueChange={(onlyAtStart) => setGlobal({ placeLabel: { ...placeLabel, onlyAtStart } })} /></Row>
-      </Accordion>
-
-      <Accordion
-        id="caption"
-        onBodyLayout={(event) => { captionBodyY.current = event.nativeEvent.layout.y; revealCaption(); }}
-        onLayout={(event) => { captionY.current = event.nativeEvent.layout.y; }}
-        open={openSec === 'caption'}
-        onToggle={toggleSec}
-        title={split ? '이 장면 자막 (선택) · 분할 화면 전체에 1개' : '이 장면 자막 (선택)'}
-        summary={lines.find((line) => line.text.trim())?.text || '없음'}
-      >
-        {lines.map((line, index) => <View key={index} style={{ gap: 3 }}>
-          <TextInput onFocus={() => { captionFocused.current = true; revealCaption(); }}
-            onBlur={() => { captionFocused.current = false; }} value={line.text}
-            onChangeText={(text) => setLine(index, { text })} placeholder={index ? `자막 ${index+1}` : '자막을 입력하세요'}
-            placeholderTextColor={colors.textMuted} maxLength={40} style={styles.input}
-            accessibilityLabel={index === 0 ? '이 장면 자막' : `자막 ${index+1}`} />
-          <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-            <VlogNumber label={`자막 ${index+1} 시작(초)`} value={line.from} min={0} max={Math.max(0, line.to-.1)} precision={2} onChange={(from) => setLine(index, { from })} />
-            <VlogNumber label={`자막 ${index+1} 끝(초)`} value={line.to} min={line.from+.05} max={partLength} precision={2} onChange={(to) => setLine(index, { to })} />
-            {lines.length > 1 && <ActionButton label={`자막 ${index+1} 지우기`} tone="secondary" onPress={() => setCaptionLines(lines.filter((_, i) => i !== index))} />}
-          </View>
-        </View>)}
-        {lines.length < 3 && <ActionButton label="자막 줄 추가" tone="secondary"
-          onPress={() => setCaptionLines(splitCaptionTime([...lines, { text: '', from: 0, to: partLength }], partLength))} />}
-        {lines.length > 1 && <ActionButton label="자막 구간 균등 분할" tone="secondary" onPress={() => setCaptionLines(splitCaptionTime(lines, partLength))} />}
-        {copyUndo?.place === key && copyUndo.source === captionKey
-          ? <ActionButton label="뒤 장면 적용 취소" tone="secondary" onPress={undoCopy} />
-          : !split && idx < scene.clips.length-1 && <ActionButton label="뒤 장면에도 자막 넣기" tone="secondary" onPress={copyLater} />}
       </Accordion>
 
       <Accordion id="caption-look" title="자막 모양" summary="위치·크기·색" open={openSec === 'caption-look'} onToggle={toggleSec}>
@@ -810,6 +828,9 @@ const styles = StyleSheet.create({
   center: { alignItems: 'center' },
   settings: { flex: 1, minHeight: 0 },
   settingsContent: { gap: 4, paddingBottom: 24 },
+  sceneActions: { gap: 8 },
+  sceneActionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  sceneAction: { flexGrow: 1, flexShrink: 1, maxWidth: '100%', paddingHorizontal: 8 },
   navButton: { minHeight: 48, minWidth: 48, justifyContent: 'center' },
   navRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
   navText: { fontSize: 13, fontWeight: '700', color: colors.primary },
